@@ -8,6 +8,7 @@
 (function (root) {
   const RESERVED_SHOW_CODES = new Set([
     'Space',
+    'Enter',
     'NumpadEnter',
     'Escape',
     'NumpadDecimal',
@@ -20,6 +21,7 @@
     'KeyG',
     'KeyS',
     'KeyP',
+    'KeyK',
     'KeyC'
   ]);
 
@@ -202,6 +204,16 @@
             this.handlers.onRedo && this.handlers.onRedo();
             return;
           }
+          if (ev.key === 'ArrowUp' && !isTyping) {
+            ev.preventDefault();
+            this.handlers.onTrackListSelectDelta && this.handlers.onTrackListSelectDelta(-1);
+            return;
+          }
+          if (ev.key === 'ArrowDown' && !isTyping) {
+            ev.preventDefault();
+            this.handlers.onTrackListSelectDelta && this.handlers.onTrackListSelectDelta(1);
+            return;
+          }
           return;
         }
 
@@ -246,10 +258,17 @@
           return;
         }
 
-        // Phím tắt điều khiển chính v2.4 + biểu diễn v3.0
+        // Phím tắt điều khiển chính v2.4 + biểu diễn v3.0 + Track List thủ công
         if (ev.code === 'Space' || ev.code === 'NumpadEnter') {
           ev.preventDefault();
           this.handlers.onGo && this.handlers.onGo();
+          return;
+        }
+        if (ev.code === 'Enter' && !ev.shiftKey) {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            this.handlers.onTrackListPlay && this.handlers.onTrackListPlay();
+          }
           return;
         }
         if (ev.key === 'ArrowUp') {
@@ -265,6 +284,13 @@
         if (ev.code === 'KeyB' || ev.code === 'Numpad0') {
           ev.preventDefault();
           this.handlers.onToggleBlackout && this.handlers.onToggleBlackout();
+          return;
+        }
+        if (ev.code === 'KeyF' && ev.shiftKey) {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            this.handlers.onTrackListFade3s && this.handlers.onTrackListFade3s();
+          }
           return;
         }
         if (ev.code === 'KeyF') {
@@ -294,6 +320,14 @@
           if (!ev.repeat && !this._kbdStrobeHeld) {
             this._kbdStrobeHeld = true;
             this.handlers.onStrobeHoldChange && this.handlers.onStrobeHoldChange(true);
+          }
+          return;
+        }
+        // Shift+P hoặc K: Tạm dừng / Phát tiếp Track List (giữ nguyên phím P cho TAP BPM để không xung đột)
+        if (ev.code === 'KeyK' || (ev.code === 'KeyP' && ev.shiftKey)) {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            this.handlers.onTrackListPause && this.handlers.onTrackListPause();
           }
           return;
         }

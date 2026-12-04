@@ -823,6 +823,8 @@
     };
   }
 
+  const VALID_FIT_MODES = ['contain', 'blur', 'cover', 'fill'];
+
   /**
    * Tạo một cue mặc định đầy đủ trường
    */
@@ -868,9 +870,10 @@
   function normalizeCue(raw) {
     const c = raw && typeof raw === 'object' ? raw : {};
     const tr = TRANSITION_TYPES.includes(c.tr) ? c.tr : 'fade';
-    const fit = c.fit === 'cover' ? 'cover' : 'contain';
+    const fit = VALID_FIT_MODES.includes(c.fit) ? c.fit : 'contain';
     const autoFollow = ['none', 'time', 'audio-end'].includes(c.autoFollow) ? c.autoFollow : 'none';
     const sourceType = ['media', 'camera', 'generator'].includes(c.sourceType) ? c.sourceType : 'media';
+
     const generator = VJ_GENERATORS.includes(c.generator) ? c.generator : 'laser-beams';
     const startAt = Math.max(0, Number(c.startAt) || 0);
     let endAt = Math.max(0, Number(c.endAt) || 0);
@@ -948,6 +951,102 @@
     });
   }
 
+  /** Bảng màu nhãn cho từng bài nhạc trong Track List */
+  const TRACK_COLORS = ['none', 'pink', 'cyan', 'emerald', 'amber', 'violet', 'rose'];
+  const VALID_AFTER_END_MODES = ['stop', 'next', 'loop'];
+  const VALID_TRACK_STATUSES = ['idle', 'playing', 'played'];
+
+  /**
+   * Chuẩn hóa chuỗi giờ kế hoạch HH:mm (trả về null nếu trống hoặc không hợp lệ)
+   */
+  function normalizePlannedTime(raw) {
+    if (typeof raw !== 'string') return null;
+    const trimmed = raw.trim();
+    const m = trimmed.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+    if (!m) return null;
+    return String(Number(m[1])).padStart(2, '0') + ':' + m[2];
+  }
+
+  /**
+   * Chuẩn hóa cấu hình trộn âm cho Track List nhạc thủ công
+   */
+  function createDefaultTrackListConfig(overrides) {
+    const src = overrides && typeof overrides === 'object' ? overrides : {};
+    return {
+      crossfadeSec: clamp(src.crossfadeSec ?? 1.5, 0, 5),
+      fadeInSec: clamp(src.fadeInSec ?? 0.5, 0, 5),
+      fadeCurrentOnPlay: src.fadeCurrentOnPlay !== undefined ? Boolean(src.fadeCurrentOnPlay) : true,
+      fadeTrackOnCueAudio: src.fadeTrackOnCueAudio !== undefined ? Boolean(src.fadeTrackOnCueAudio) : true,
+      allowSeek: Boolean(src.allowSeek)
+    };
+  }
+
+  /**
+   * Chuẩn hóa một bài nhạc trong Track List thủ công
+   */
+  function normalizeTrack(raw) {
+    const t = raw && typeof raw === 'object' ? raw : {};
+    const file = typeof t.file === 'string' && t.file.trim() ? t.file.trim() : '';
+    const duration = Math.max(0, Number(t.duration) || 0);
+    const startAt = Math.max(0, Number(t.startAt) || 0);
+    let endAt = Math.max(0, Number(t.endAt) || 0);
+    if (endAt > 0 && endAt <= startAt) endAt = 0;
+
+    return {
+      id: typeof t.id === 'string' && t.id ? t.id : generateId(),
+      title: typeof t.title === 'string' && t.title.trim() ? t.title.trim() : 'Bài nhạc chưa đặt tên',
+      file,
+      duration,
+      vol: clamp(t.vol ?? 100, 0, 100),
+      startAt,
+      endAt,
+      color: TRACK_COLORS.includes(t.color) ? t.color : 'none',
+      note: typeof t.note === 'string' ? t.note : '',
+      plannedTime: normalizePlannedTime(t.plannedTime),
+      status: VALID_TRACK_STATUSES.includes(t.status) ? t.status : 'idle',
+      playedAt: typeof t.playedAt === 'string' && t.playedAt.trim() ? t.playedAt.trim() : null
+    };
+  }
+
+  /**
+   * Tạo một playlist mặc định cho Track List thủ công
+   */
+  function createDefaultPlaylist(overrides) {
+    const src = overrides && typeof overrides === 'object' ? overrides : {};
+    const rawTracks = Array.isArray(src.tracks) ? src.tracks : [];
+    const seenTrackIds = new Set();
+    const tracks = rawTracks.map((item) => {
+      const tr = normalizeTrack(item);
+      if (seenTrackIds.has(tr.id)) tr.id = generateId();
+      seenTrackIds.add(tr.id);
+      return tr;
+    });
+    return {
+      id: typeof src.id === 'string' && src.id.trim() ? src.id.trim() : generateId(),
+      name: typeof src.name === 'string' && src.name.trim() ? src.name.trim() : 'Chương trình',
+      afterEnd: VALID_AFTER_END_MODES.includes(src.afterEnd) ? src.afterEnd : 'stop',
+      tracks
+    };
+  }
+
+  /**
+   * Chuẩn hóa danh sách playlists (luôn có ít nhất 1 playlist mặc định cho dự án cũ)
+   */
+  function normalizePlaylists(rawPlaylists) {
+    if (!Array.isArray(rawPlaylists) || rawPlaylists.length === 0) {
+      return [createDefaultPlaylist({ id: 'pl-1', name: 'Chương trình', afterEnd: 'stop', tracks: [] })];
+    }
+    const seenIds = new Set();
+    return rawPlaylists.map((pl, idx) => {
+      const normalized = createDefaultPlaylist(
+        pl && typeof pl === 'object' ? pl : { name: `Danh sách ${idx + 1}` }
+      );
+      if (seenIds.has(normalized.id)) normalized.id = generateId();
+      seenIds.add(normalized.id);
+      return normalized;
+    });
+  }
+
   /**
    * Tạo cấu trúc dự án v2 trống mặc định
    */
@@ -962,7 +1061,9 @@
       masterFx: createDefaultMasterFx(),
       outputMapping: createDefaultOutputMapping(),
       dmxConfig: createDefaultDmxConfig(),
-      oscConfig: createDefaultOscConfig()
+      oscConfig: createDefaultOscConfig(),
+      playlists: normalizePlaylists(),
+      trackListConfig: createDefaultTrackListConfig()
     };
   }
 
@@ -1053,9 +1154,18 @@
         masterFx: createDefaultMasterFx(raw.masterFx),
         outputMapping: createDefaultOutputMapping(raw.outputMapping),
         dmxConfig: createDefaultDmxConfig(raw.dmxConfig),
-        oscConfig: createDefaultOscConfig(raw.oscConfig)
+        oscConfig: createDefaultOscConfig(raw.oscConfig),
+        playlists: normalizePlaylists(raw.playlists),
+        trackListConfig: createDefaultTrackListConfig(raw.trackListConfig)
       }
     };
+  }
+
+  /**
+   * Hàm thuần migrate dự án cũ (bao gồm dự án chưa có trường playlists / trackListConfig)
+   */
+  function migrateProject(oldJson) {
+    return validateAndMigrateProject(oldJson);
   }
 
   /**
@@ -1936,6 +2046,109 @@
   }
 
   /**
+   * Di chuyển phần tử trong mảng từ vị trí from sang to (hàm thuần, không làm biến đổi mảng gốc)
+   */
+  function moveItem(arr, from, to) {
+    if (!Array.isArray(arr)) return [];
+    const len = arr.length;
+    if (len <= 1) return arr.slice();
+    const f = Math.trunc(Number(from));
+    const t = Math.trunc(Number(to));
+    if (!Number.isFinite(f) || !Number.isFinite(t)) return arr.slice();
+    const clampedFrom = clamp(f, 0, len - 1);
+    const clampedTo = clamp(t, 0, len - 1);
+    const copy = arr.slice();
+    if (clampedFrom === clampedTo) return copy;
+    const [picked] = copy.splice(clampedFrom, 1);
+    copy.splice(clampedTo, 0, picked);
+    return copy;
+  }
+
+  /**
+   * Tính thời lượng hiệu dụng (giây) của một bài nhạc theo startAt / endAt
+   */
+  function getEffectiveTrackDuration(track) {
+    if (!track || typeof track !== 'object') return 0;
+    const dur = Math.max(0, Number(track.duration) || 0);
+    if (dur <= 0) return 0;
+    const startAt = Math.max(0, Number(track.startAt) || 0);
+    const endAt = Math.max(0, Number(track.endAt) || 0);
+    if (endAt > startAt) {
+      return Math.max(0, Math.min(dur, endAt) - startAt);
+    }
+    if (startAt > 0 && startAt < dur) {
+      return Math.max(0, dur - startAt);
+    }
+    return dur;
+  }
+
+  /**
+   * Tính tổng thời lượng và thời lượng còn lại (các bài chưa phát) của playlist
+   * Hỗ trợ truyền trực tiếp mảng Track[] hoặc đối tượng playlist { tracks: [...] }
+   */
+  function computeRemaining(list) {
+    const tracks = Array.isArray(list)
+      ? list
+      : (list && Array.isArray(list.tracks) ? list.tracks : []);
+    let totalSec = 0;
+    let remainingSec = 0;
+    let remainingCount = 0;
+    let playedCount = 0;
+    for (let i = 0; i < tracks.length; i++) {
+      const tr = tracks[i];
+      if (!tr || typeof tr !== 'object') continue;
+      const d = getEffectiveTrackDuration(tr);
+      totalSec += d;
+      if (tr.status === 'played') {
+        playedCount++;
+      } else {
+        remainingSec += d;
+        remainingCount++;
+      }
+    }
+    return {
+      totalSec,
+      remainingSec,
+      totalCount: tracks.length,
+      remainingCount,
+      playedCount
+    };
+  }
+
+  /**
+   * Tính độ lệch giây giữa giờ dự kiến ("HH:mm") và thời điểm phát thực tế (Date | timestamp | "HH:mm[:ss]")
+   * Trả về số giây có dấu: dương (+) = trễ lịch, âm (−) = sớm lịch, null = không hợp lệ
+   */
+  function scheduleDelta(planned, actualDate) {
+    const normPlan = normalizePlannedTime(planned);
+    if (!normPlan) return null;
+    const [pH, pM] = normPlan.split(':').map(Number);
+    const plannedSecOfDay = pH * 3600 + pM * 60;
+
+    let actualSecOfDay = null;
+    if (actualDate instanceof Date && Number.isFinite(actualDate.getTime())) {
+      actualSecOfDay = actualDate.getHours() * 3600 + actualDate.getMinutes() * 60 + actualDate.getSeconds();
+    } else if (typeof actualDate === 'number' && Number.isFinite(actualDate)) {
+      const d = new Date(actualDate);
+      if (Number.isFinite(d.getTime())) {
+        actualSecOfDay = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      }
+    } else if (typeof actualDate === 'string') {
+      const m = actualDate.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+      if (m) {
+        actualSecOfDay = Number(m[1]) * 3600 + Number(m[2]) * 60 + (m[3] !== undefined ? Number(m[3]) : 0);
+      }
+    }
+
+    if (actualSecOfDay === null) return null;
+
+    let diff = actualSecOfDay - plannedSecOfDay;
+    if (diff > 43200) diff -= 86400;
+    if (diff < -43200) diff += 86400;
+    return diff;
+  }
+
+  /**
    * Định dạng số giây sang mm:ss
    */
   function formatTime(seconds) {
@@ -1945,6 +2158,45 @@
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
     return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  }
+
+  /**
+   * Định dạng thời lượng đếm ngược dạng -mm:ss
+   */
+  function formatCountdown(seconds) {
+    const s = Number(seconds);
+    if (!Number.isFinite(s) || s <= 0) return '-00:00';
+    return '-' + formatTime(Math.ceil(s));
+  }
+
+  /**
+   * Định dạng số giây sang hh:mm:ss
+   */
+  function formatDurationHms(seconds) {
+    const s = Number(seconds);
+    if (!Number.isFinite(s) || s <= 0) return '00:00:00';
+    const totalSec = Math.floor(s);
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    return (
+      String(hrs).padStart(2, '0') +
+      ':' +
+      String(mins).padStart(2, '0') +
+      ':' +
+      String(secs).padStart(2, '0')
+    );
+  }
+
+  /**
+   * Định dạng độ lệch lịch (+02:10 trễ / −00:30 sớm)
+   */
+  function formatDeltaSeconds(deltaSec) {
+    const n = Number(deltaSec);
+    if (!Number.isFinite(n)) return '';
+    const abs = Math.abs(Math.round(n));
+    const sign = n > 0 ? '+' : (n < 0 ? '−' : '±');
+    return sign + formatTime(abs);
   }
 
   return {
@@ -1960,6 +2212,10 @@
     IMAGE_EXTENSIONS,
     VIDEO_EXTENSIONS,
     RISKY_VIDEO_EXTENSIONS,
+    VALID_FIT_MODES,
+    TRACK_COLORS,
+    VALID_AFTER_END_MODES,
+    VALID_TRACK_STATUSES,
     clamp,
     generateId,
     hexToRgb,
@@ -1973,10 +2229,20 @@
     createDefaultOutputMapping,
     createDefaultDmxConfig,
     createDefaultOscConfig,
+    normalizePlannedTime,
+    createDefaultTrackListConfig,
+    normalizeTrack,
+    createDefaultPlaylist,
+    normalizePlaylists,
     createDefaultCue,
     normalizeCue,
     createDefaultSfxPads,
     validateAndMigrateProject,
+    migrateProject,
+    moveItem,
+    getEffectiveTrackDuration,
+    computeRemaining,
+    scheduleDelta,
     createOnsetDetector,
     BeatDetector,
     BpmBeatTracker,
@@ -1993,6 +2259,9 @@
     detectMediaKind,
     buildCuesFromMediaPaths,
     runPreflightAnalysis,
-    formatTime
+    formatTime,
+    formatCountdown,
+    formatDurationHms,
+    formatDeltaSeconds
   };
 });

@@ -152,6 +152,7 @@ process.on('unhandledRejection', (reason) => {
 function loadSettings() {
   const defaults = {
     autoOpenLed: true,
+    disableHwAccel: false,
     lastDisplayId: null,
     lastDisplaySize: null,
     audioDeviceId: '',
@@ -1746,6 +1747,14 @@ function registerIpcHandlers() {
           }
         }
       }
+      if (Array.isArray(cloned.playlists)) {
+        for (const pl of cloned.playlists) {
+          if (!pl || !Array.isArray(pl.tracks)) continue;
+          for (const tr of pl.tracks) {
+            if (tr && tr.file) tr.file = copyOne(tr.file);
+          }
+        }
+      }
 
       fs.writeFileSync(targetJson, JSON.stringify(cloned, null, 2), 'utf8');
       lastProjectFilePath = targetJson;
@@ -1775,6 +1784,37 @@ function registerIpcHandlers() {
       properties: ['openFile']
     });
     return res.canceled ? [] : res.filePaths;
+  });
+
+  ipcMain.handle('media:pickAudios', async () => {
+    const res = await dialog.showOpenDialog(controlWindow, {
+      title: 'Chọn nhiều file nhạc cho Track List',
+      filters: [
+        { name: 'Tệp âm thanh', extensions: ['mp3', 'wav', 'ogg', 'aac', 'm4a', 'flac', 'opus'] },
+        { name: 'Tất cả tệp', extensions: ['*'] }
+      ],
+      properties: ['openFile', 'multiSelections']
+    });
+    return res.canceled ? [] : res.filePaths;
+  });
+
+  ipcMain.handle('tracklist:exportLog', async (_event, payload) => {
+    const defaultName = (payload && typeof payload.defaultName === 'string' && payload.defaultName.trim())
+      ? payload.defaultName.trim()
+      : 'nhat-ky-phat-nhac.txt';
+    const content = payload && typeof payload.content === 'string' ? payload.content : '';
+    const res = await dialog.showSaveDialog(controlWindow, {
+      title: 'Xuất nhật ký phát nhạc (.txt)',
+      defaultPath: defaultName,
+      filters: [{ name: 'Tệp văn bản (*.txt)', extensions: ['txt'] }]
+    });
+    if (res.canceled || !res.filePath) return { canceled: true, ok: false };
+    try {
+      fs.writeFileSync(res.filePath, content, 'utf8');
+      return { canceled: false, ok: true, filePath: res.filePath };
+    } catch (err) {
+      return { canceled: false, ok: false, error: 'Không lưu được nhật ký: ' + err.message };
+    }
   });
 
   ipcMain.handle('media:pickVisual', async () => {
@@ -1916,8 +1956,12 @@ function runSmokeTestMode() {
 }
 
 app.whenReady().then(() => {
-  // Cho phép thu tín hiệu âm thanh Line-In / Soundcard / Mixer & Camera cho Live Video Input
-  const allowedPermissions = new Set(['media', 'audioCapture', 'videoCapture']);
+  // Cho phép thu tín hiệu âm thanh Line-In / Soundcard / Mixer, Camera & Stream Cửa sổ/Màn hình
+  const allowedPermissions = new Set([
+    'media',
+    'audioCapture',
+    'videoCapture'
+  ]);
   session.defaultSession.setPermissionCheckHandler((_wc, permission) => {
     return allowedPermissions.has(permission);
   });

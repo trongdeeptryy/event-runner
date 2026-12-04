@@ -348,6 +348,172 @@
             </div>
           </div>
         </div>
+
+        <!-- ==================== TRACK LIST NHẠC THỦ CÔNG + ĐỒNG HỒ CHƯƠNG TRÌNH ==================== -->
+        <div id="tracklist-workspace" class="tracklist-workspace">
+          <!-- TRÁI: TRACK LIST ĐỘC LẬP VỚI CUE -->
+          <div id="tl-left-pane" class="tl-left-pane">
+            <div class="tl-header-bar">
+              <div class="tl-playlist-chips" id="tl-playlist-chips"></div>
+              <div class="tl-pl-actions">
+                <button type="button" id="tl-btn-add-playlist" class="btn btn-xs" title="Tạo Playlist mới (ví dụ: Karaoke, Trao giải, Dự phòng)">＋ List</button>
+                <button type="button" id="tl-btn-rename-playlist" class="btn btn-xs" title="Đổi tên Playlist hiện tại">✎</button>
+                <button type="button" id="tl-btn-del-playlist" class="btn btn-xs" title="Xóa Playlist hiện tại">✕</button>
+              </div>
+            </div>
+
+            <div class="tl-toolbar">
+              <div class="tl-toolbar-group">
+                <button type="button" id="tl-btn-add-tracks" class="btn btn-xs btn-cyber" title="Chọn nhiều file nhạc (MP3, WAV, M4A, FLAC, OGG) hoặc kéo thả từ Windows">＋ Thêm nhạc</button>
+                <button type="button" id="tl-btn-move-up" class="btn btn-xs" title="Đẩy bài đang chọn lên">↑</button>
+                <button type="button" id="tl-btn-move-down" class="btn btn-xs" title="Đẩy bài đang chọn xuống">↓</button>
+                <button type="button" id="tl-btn-dup-track" class="btn btn-xs" title="Nhân đôi bài đang chọn">Nhân đôi</button>
+                <button type="button" id="tl-btn-del-track" class="btn btn-xs btn-danger-ghost" title="Xóa bài đang chọn">Xóa</button>
+                <button type="button" id="tl-btn-reset-status" class="btn btn-xs" title="Đặt lại trạng thái chưa phát cho cả danh sách">↺ Trạng thái</button>
+              </div>
+              <div class="tl-toolbar-group tl-toolbar-right">
+                <select id="tl-after-end" class="tl-select" title="Hành vi khi hết bài nhạc trong Playlist">
+                  <option value="stop">Hết bài: Dừng</option>
+                  <option value="next">Hết bài: Bài kế</option>
+                  <option value="loop">Hết bài: Lặp bài</option>
+                </select>
+                <select id="tl-sort" class="tl-select" title="Sắp xếp hiển thị">
+                  <option value="manual">Thứ tự tay</option>
+                  <option value="title-asc">Tên A→Z</option>
+                  <option value="dur-asc">Thời lượng ↑</option>
+                  <option value="dur-desc">Thời lượng ↓</option>
+                </select>
+                <input type="text" id="tl-search" class="tl-search" placeholder="Tìm bài..." title="Lọc nhanh theo tên bài hoặc ghi chú">
+              </div>
+            </div>
+
+            <div class="tl-mix-options">
+              <label class="tl-cf-control" title="Thời gian chuyển mượt giữa hai bài nhạc (0–5 giây)">
+                <span>Crossfade: <b id="tl-crossfade-v" class="mono">1.5s</b></span>
+                <input type="range" id="tl-crossfade" min="0" max="5" step="0.1" value="1.5">
+              </label>
+              <label class="tl-chk-pill" title="Khi bấm phát bài mới thì tự động tắt dần bài đang phát">
+                <input type="checkbox" id="tl-opt-fade-current" checked>
+                <span>Tắt bài cũ khi phát bài mới</span>
+              </label>
+              <label class="tl-chk-pill" title="Khi bấm GO một Cue có gắn file nhạc thì tự tắt dần nhạc Track List">
+                <input type="checkbox" id="tl-opt-fade-on-cue" checked>
+                <span>Tắt Track List khi GO Cue có nhạc</span>
+              </label>
+              <label class="tl-chk-pill" title="Mặc định khóa tua để tránh bấm nhầm khi chạy show; hoặc giữ phím Alt khi bấm để tua">
+                <input type="checkbox" id="tl-opt-allow-seek">
+                <span>Cho phép tua</span>
+              </label>
+            </div>
+
+            <div class="tl-table-scroll">
+              <table class="tl-table">
+                <thead>
+                  <tr>
+                    <th class="tl-col-num">#</th>
+                    <th class="tl-col-title">Tên bài nhạc</th>
+                    <th class="tl-col-dur">TL</th>
+                    <th class="tl-col-note">Ghi chú</th>
+                    <th class="tl-col-plan" title="Giờ dự kiến phát (HH:mm)">Kế hoạch</th>
+                    <th class="tl-col-actual" title="Giờ phát thực tế & độ lệch lịch">Thực tế</th>
+                    <th class="tl-col-status" title="Trạng thái phát">TT</th>
+                    <th class="tl-col-play">▶</th>
+                  </tr>
+                </thead>
+                <tbody id="tl-table-body"></tbody>
+              </table>
+              <div id="tl-empty-state" class="tl-empty-state">
+                Kéo thả file nhạc vào đây hoặc bấm "＋ Thêm nhạc" để tạo danh sách phát thủ công.
+              </div>
+            </div>
+          </div>
+
+          <!-- PHẢI: CỤM ĐỒNG HỒ CHƯƠNG TRÌNH, HẸN GIỜ MC & NHẬT KÝ PHÁT -->
+          <aside class="tl-right-pane">
+            <!-- Đang phát + Đếm ngược lớn + Nút điều khiển -->
+            <div class="tl-card tl-now-card">
+              <div class="tl-now-top">
+                <span id="tl-now-origin" class="tl-origin-badge is-idle">SẴN SÀNG</span>
+                <span id="tl-now-countdown" class="tl-now-countdown mono">-00:00</span>
+              </div>
+              <div id="tl-now-title" class="tl-now-title">Chưa phát bài nào</div>
+
+              <div id="tl-now-progress-wrap" class="tl-progress-wrap" title="Giữ Alt + bấm/kéo để tua (hoặc bật 'Cho phép tua')">
+                <div class="tl-progress-track">
+                  <div id="tl-now-progress-fill" class="tl-progress-fill"></div>
+                </div>
+                <input type="range" id="tl-now-seek" class="tl-progress-range" min="0" max="1000" value="0">
+              </div>
+              <div class="tl-now-times mono">
+                <span id="tl-now-elapsed">00:00</span>
+                <span id="tl-seek-hint" class="tl-seek-hint">Khóa tua an toàn (giữ Alt để tua)</span>
+                <span id="tl-now-dur">00:00</span>
+              </div>
+
+              <div class="tl-transport-row">
+                <button type="button" id="tl-ctrl-restart" class="btn btn-xs" title="Phát lại từ đầu bài">⏮</button>
+                <button type="button" id="tl-ctrl-playpause" class="btn btn-xs btn-cyber tl-btn-pp" title="Phát / Tạm dừng (Shift+P hoặc K)">▶</button>
+                <button type="button" id="tl-ctrl-stop" class="btn btn-xs" title="Dừng ngay">⏹</button>
+                <button type="button" id="tl-ctrl-fade3s" class="btn btn-xs btn-amber-ghost tl-btn-fade3" title="Tắt dần bài đang phát trong 3 giây (Shift+F)">Tắt dần 3s</button>
+              </div>
+              <div id="tl-next-armed" class="tl-next-armed">Kế tiếp: —</div>
+            </div>
+
+            <!-- Đồng hồ thực + Đồng hồ chương trình (Show Timer) -->
+            <div class="tl-card tl-clock-card">
+              <div class="tl-clock-grid">
+                <div class="tl-clock-block">
+                  <span class="tl-mini-lbl">GIỜ HIỆN TẠI</span>
+                  <span id="tl-realtime-clock" class="tl-big-mono mono">00:00:00</span>
+                </div>
+                <div class="tl-clock-block">
+                  <span class="tl-mini-lbl">THỜI LƯỢNG SHOW</span>
+                  <span id="tl-show-timer-val" class="tl-big-mono tl-show-mono mono">00:00:00</span>
+                </div>
+              </div>
+              <div class="tl-show-actions">
+                <button type="button" id="tl-show-timer-toggle" class="btn btn-xs btn-emerald-ghost">▶ Bắt đầu show</button>
+                <button type="button" id="tl-show-timer-reset" class="btn btn-xs" title="Đặt lại đồng hồ chương trình về 00:00:00">↺ Reset</button>
+              </div>
+              <div class="tl-summary-grid mono">
+                <div><span class="tl-mini-lbl">Tổng list</span><b id="tl-sum-total">00:00</b></div>
+                <div><span class="tl-mini-lbl">Còn lại</span><b id="tl-sum-remaining">00:00 (0/0)</b></div>
+                <div><span class="tl-mini-lbl">Xong dự kiến</span><b id="tl-sum-eta">--:--</b></div>
+              </div>
+            </div>
+
+            <!-- Hẹn giờ nhanh cho MC / phần nói (KHÔNG phát tiếng ra loa) -->
+            <div id="tl-mc-card" class="tl-card tl-mc-card">
+              <div class="tl-mc-head">
+                <span class="tl-mini-lbl">HẸN GIỜ MC / PHẦN NÓI (IM LẶNG)</span>
+                <span id="tl-mc-val" class="tl-mc-val mono">03:00</span>
+              </div>
+              <div class="tl-mc-controls">
+                <button type="button" class="btn btn-xs" data-mc-min="1">1p</button>
+                <button type="button" class="btn btn-xs" data-mc-min="3">3p</button>
+                <button type="button" class="btn btn-xs" data-mc-min="5">5p</button>
+                <button type="button" class="btn btn-xs" data-mc-min="10">10p</button>
+                <input type="number" id="tl-mc-custom-min" class="tl-mc-input mono" min="0.5" max="180" step="0.5" value="3" title="Nhập số phút rồi bấm Enter">
+                <button type="button" id="tl-mc-start" class="btn btn-xs btn-cyber" title="Chạy / Tạm dừng hẹn giờ MC">▶</button>
+                <button type="button" id="tl-mc-reset" class="btn btn-xs" title="Đặt lại / Tắt nháy báo hết giờ">↺</button>
+              </div>
+            </div>
+
+            <!-- Nhật ký phát nhạc + Xuất .txt -->
+            <div class="tl-card tl-log-card">
+              <div class="tl-log-head">
+                <span class="tl-mini-lbl">NHẬT KÝ PHÁT NHẠC</span>
+                <div class="btn-row-tight">
+                  <button type="button" id="tl-btn-export-log" class="btn btn-xs">Xuất .txt</button>
+                  <button type="button" id="tl-btn-clear-log" class="btn btn-xs" title="Xóa nhật ký phiên hiện tại">Xóa</button>
+                </div>
+              </div>
+              <div id="tl-log-list" class="tl-log-list">
+                <div class="tl-log-empty">Chưa có lượt phát nào trong phiên này.</div>
+              </div>
+            </div>
+          </aside>
+        </div>
         </div>
       </div>
     </section>
@@ -389,7 +555,7 @@
           <label class="field">
             <span>Loại nguồn hình lên LED</span>
             <select id="ed-source-type" class="edit-lockable-input">
-              <option value="media">Tệp Ảnh / Video (File Media)</option>
+              <option value="media">File ảnh / video (Media)</option>
               <option value="camera">Camera trực tiếp / Capture Card</option>
               <option value="generator">Đồ họa VJ tự tạo (VJ Generator)</option>
             </select>
@@ -461,8 +627,10 @@
           <label class="field">
             <span>Khung hình (Fit)</span>
             <select id="ed-fit" class="edit-lockable-input">
-              <option value="contain">Hiện đủ khung (Contain)</option>
+              <option value="contain">Giữ nguyên tỉ lệ (Contain)</option>
+              <option value="blur">Viền mờ (Blur Backdrop)</option>
               <option value="cover">Tràn màn hình (Cover)</option>
+              <option value="fill">Kéo giãn đầy khung (Stretch)</option>
             </select>
           </label>
 
@@ -1733,6 +1901,7 @@
           <div class="lbl-muted">• <b>G / Shift+Space</b>: ⚡ FLASH LED tức thì · <b>Giữ S</b>: 💥 STROBE HOLD 16Hz · <b>P</b>: TAP BPM</div>
           <div class="lbl-muted">• <b>Alt + 1..4</b>: Bật/tắt nhanh Overlay OV1..OV4 (Lower Third / Logo / Đồng hồ / Ticker)</div>
           <div class="lbl-muted">• <b>B / Numpad 0</b>: ĐEN MÀN · <b>F</b>: TẮT NHẠC (2s) · <b>T</b>: MÀN THỬ · <b>Esc</b>: DỪNG TẤT CẢ</div>
+          <div class="lbl-muted">• <b>Track List thủ công</b>: <b>Enter</b>: Phát bài đang chọn · <b>Shift+P / K</b>: Tạm dừng/Tiếp tục (giữ phím P cho TAP BPM) · <b>Shift+F</b>: Tắt dần 3s · <b>Ctrl+↑ / Ctrl+↓</b>: Chọn bài</div>
           <div class="lbl-muted">• <b>F1–F6</b>: Phát nhanh 6 nút SFX · <b>Ctrl+S / Ctrl+O / Ctrl+Z / Ctrl+Y</b>: Lưu / Mở / Hoàn tác</div>
         </div>
         <div class="tool-section">
@@ -1750,6 +1919,7 @@
   <script src="src/control/vj-deck-ui.js"></script>
   <script src="src/control/overlays-ui.js"></script>
   <script src="src/control/led-dmx-ui.js"></script>
+  <script src="src/control/tracklist-ui.js"></script>
   <script src="src/control/control-app.js"></script>
 </body>
 </html>

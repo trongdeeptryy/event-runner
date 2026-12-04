@@ -99,8 +99,10 @@
 
       this.activeDeck = null;
       this.fadingDecks = new Set();
+      this.backgroundDecks = new Set();
       this.activeSfxSet = new Set();
       this.preloadedAudio = null;
+      this.preloadedTrackListAudio = null;
 
       this.waveformCache = new Map();
       this.MAX_WAVEFORM_CACHE = 20;
@@ -108,6 +110,8 @@
       // Callbacks
       this.onAudioError = null;
       this.onAudioEnded = null;
+      this.onTrackListEnded = null;
+      this.onTrackListStateChange = null;
       this.onBassBeat = null;
       this.onBassTelemetry = null;
       this.onWorkletFallback = null;
@@ -782,6 +786,7 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     }
 
     /** Nạp sẵn bài nhạc kế tiếp */
+    /** Nạp sẵn bài nhạc kế tiếp cho Cue */
     preloadTrack(url) {
       if (!url) return;
       if (this.preloadedAudio && this.preloadedAudio.url === url) return;
@@ -799,12 +804,49 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this.preloadedAudio = { url, element: el };
     }
 
+    /** Nạp sẵn duy nhất bài nhạc đang được chọn (armed) trong Track List để phát < 100ms */
+    preloadTrackList(url) {
+      if (!url) {
+        if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.element) {
+          try {
+            this.preloadedTrackListAudio.element.pause();
+            this.preloadedTrackListAudio.element.removeAttribute('src');
+            this.preloadedTrackListAudio.element.load();
+          } catch (_) {}
+        }
+        this.preloadedTrackListAudio = null;
+        return;
+      }
+      if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.url === url) return;
+      if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.element) {
+        try {
+          this.preloadedTrackListAudio.element.pause();
+          this.preloadedTrackListAudio.element.removeAttribute('src');
+          this.preloadedTrackListAudio.element.load();
+        } catch (_) {}
+      }
+      const el = new Audio();
+      el.preload = 'auto';
+      el.src = url;
+      el.load();
+      this.preloadedTrackListAudio = { url, element: el };
+    }
+
+    _notifyTrackListChange(reason, meta) {
+      if (typeof this.onTrackListStateChange === 'function') {
+        try {
+          this.onTrackListStateChange(reason, meta || null);
+        } catch (_) {}
+      }
+    }
+
     /** Giải phóng deck sau khi tắt dần xong */
     _disposeDeck(deck) {
       if (!deck) return;
       clearTimeout(deck.disposeTimer);
       clearInterval(deck.endCheckTimer);
       this.fadingDecks.delete(deck);
+      this.backgroundDecks.delete(deck);
       try {
         deck.audio.onended = null;
         deck.audio.onerror = null;
@@ -821,9 +863,12 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     /** Tắt dần một deck rồi giải phóng */
     _fadeOutDeck(deck, fadeSec) {
       if (!deck || !this.ctx) return;
+      const wasTrackList = deck.origin === 'tracklist';
+      const oldTrackId = deck.trackId;
       if (this.activeDeck === deck) {
         this.activeDeck = null;
       }
+      this.backgroundDecks.delete(deck);
       this.fadingDecks.add(deck);
       clearTimeout(deck.disposeTimer);
 
@@ -835,37 +880,93 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       g.setValueAtTime(currentVal, now);
       g.linearRampToValueAtTime(0, now + dur);
 
+      if (wasTrackList) {
+        this._notifyTrackListChange('fadeout', { trackId: oldTrackId, fadeSec: dur });
+      }
+
       deck.disposeTimer = setTimeout(() => {
         this._disposeDeck(deck);
       }, dur * 1000 + 80);
     }
 
-    /** Tắt dần bài đang phát (Nút F - 2s) */
+    /** Tắt dần bài đang phát (Nút F - 2s hoặc Shift+F - 3s), bao gồm cả Cue lẫn Track List */
     fadeOutCurrent(fadeSec = 2.0) {
-      if (!this.activeDeck) return;
-      this._fadeOutDeck(this.activeDeck, fadeSec);
+      if (this.activeDeck) {
+        this._fadeOutDeck(this.activeDeck, fadeSec);
+      }
+      for (const bg of Array.from(this.backgroundDecks)) {
+        this._fadeOutDeck(bg, fadeSec);
+      }
     }
 
-    /** Dừng khẩn cấp toàn bộ nhạc (Nút Esc - 0.3s) */
+    /** Dừng khẩn cấp toàn bộ nhạc (Nút Esc - 0.3s), bao gồm cả Cue, Track List & SFX */
     stopAll(fadeSec = 0.3) {
       if (this.activeDeck) {
         this._fadeOutDeck(this.activeDeck, fadeSec);
+      }
+      for (const bg of Array.from(this.backgroundDecks)) {
+        this._fadeOutDeck(bg, fadeSec);
       }
       for (const d of Array.from(this.fadingDecks)) {
         this._fadeOutDeck(d, Math.min(fadeSec, 0.25));
       }
       this.stopAllSfx(0.2);
       this.resetBassDetector();
+      this._notifyTrackListChange('stop-all', null);
     }
 
-    /** Phát nhạc cho một cue */
-    playCue(cue, resolvedUrl) {
+    /** Tạm dừng / phát tiếp bài đang phát trên deck chính */
+    togglePauseActive() {
+      if (!this.activeDeck || !this.activeDeck.audio) return { ok: false, paused: false };
+      this.ensureContext();
+      const a = this.activeDeck.audio;
+      if (a.paused) {
+        a.play().catch(() => {});
+        this._notifyTrackListChange('resume', { trackId: this.activeDeck.trackId });
+        return { ok: true, paused: false };
+      }
+      a.pause();
+      this._notifyTrackListChange('pause', { trackId: this.activeDeck.trackId });
+      return { ok: true, paused: true };
+    }
+
+    /** Tua về đầu bài đang phát (hoặc startAt) */
+    restartActive() {
+      if (!this.activeDeck || !this.activeDeck.audio) return false;
+      this.ensureContext();
+      const a = this.activeDeck.audio;
+      try {
+        a.currentTime = Math.max(0, this.activeDeck.startAt || 0);
+        if (a.paused) {
+          a.play().catch(() => {});
+        }
+        this._notifyTrackListChange('restart', { trackId: this.activeDeck.trackId });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /** Phát nhạc cho một cue (bảo toàn nhạc Track List khi Cue chỉ có ảnh/video không kèm nhạc) */
+    playCue(cue, resolvedUrl, opts) {
       this.ensureContext();
       if (cue && cue.fx) {
         this.configureBassAnalysis(cue.fx);
       }
 
+      const options = opts && typeof opts === 'object' ? opts : {};
+      const fadeTrackOnCueAudio = options.fadeTrackOnCueAudio !== undefined
+        ? Boolean(options.fadeTrackOnCueAudio)
+        : true;
+      const trackCrossfadeSec = options.crossfadeSec !== undefined
+        ? Math.max(0, Number(options.crossfadeSec))
+        : null;
+
       if (!resolvedUrl) {
+        // Nếu nhạc đang phát đến từ Track List thủ công và Cue mới KHÔNG có nhạc -> giữ nguyên nhạc Track List!
+        if (this.activeDeck && this.activeDeck.origin === 'tracklist') {
+          return;
+        }
         // Mặc định khi chuyển sang Cue khác không có nhạc: tắt dần nhạc của Cue trước cùng lúc chuyển slide,
         // trừ khi người dùng chủ động bật keepAudio ("Giữ nhạc của Cue trước tiếp tục phát").
         if (!cue || !cue.keepAudio) {
@@ -879,7 +980,16 @@ registerProcessor('bass-onset', BassOnsetProcessor);
 
       const oldDeck = this.activeDeck;
       if (oldDeck) {
-        this._fadeOutDeck(oldDeck, cue.fadeOut ?? 1.0);
+        if (oldDeck.origin === 'tracklist') {
+          if (fadeTrackOnCueAudio) {
+            this._fadeOutDeck(oldDeck, trackCrossfadeSec !== null ? trackCrossfadeSec : (cue.fadeOut ?? 1.5));
+          } else {
+            this.backgroundDecks.add(oldDeck);
+            this.activeDeck = null;
+          }
+        } else {
+          this._fadeOutDeck(oldDeck, cue.fadeOut ?? 1.0);
+        }
       }
       this.resetBassDetector();
 
@@ -911,7 +1021,10 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       }
 
       const deck = {
+        origin: 'cue',
         cueId: cue.id,
+        trackId: null,
+        playlistId: null,
         title: cue.name,
         fileName: window.api.baseName(cue.aud || ''),
         url: resolvedUrl,
@@ -944,7 +1057,7 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       audioEl.onerror = () => {
         const msg = 'Không phát được file nhạc này (hãy kiểm tra định dạng MP3/WAV/AAC).';
         if (typeof this.onAudioError === 'function') {
-          this.onAudioError({ cueId: cue.id, path: cue.aud, message: msg });
+          this.onAudioError({ origin: 'cue', cueId: cue.id, path: cue.aud, message: msg });
         }
         this._disposeDeck(deck);
         if (this.activeDeck === deck) this.activeDeck = null;
@@ -976,12 +1089,155 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       audioEl.play().catch((err) => {
         if (typeof this.onAudioError === 'function') {
           this.onAudioError({
+            origin: 'cue',
             cueId: cue.id,
             path: cue.aud,
             message: 'Không khởi phát được nhạc: ' + (err && err.message ? err.message : String(err))
           });
         }
       });
+    }
+
+    /**
+     * Phát một bài nhạc từ Track List thủ công qua CÙNG musicBus -> masterGain -> analyser -> bass-onset
+     */
+    playTrackListItem(track, resolvedUrl, opts) {
+      if (!track || !resolvedUrl) return false;
+      this.ensureContext();
+
+      const options = opts && typeof opts === 'object' ? opts : {};
+      const fadeInSec = Math.max(0, Number(options.fadeInSec ?? 0.5));
+      const crossfadeSec = Math.max(0, Number(options.crossfadeSec ?? 1.5));
+      const fadeCurrentOnPlay = options.fadeCurrentOnPlay !== undefined ? Boolean(options.fadeCurrentOnPlay) : true;
+      const playlistId = options.playlistId || null;
+
+      const oldDeck = this.activeDeck;
+      if (oldDeck) {
+        if (fadeCurrentOnPlay) {
+          this._fadeOutDeck(oldDeck, crossfadeSec);
+        } else if (oldDeck.origin === 'tracklist' && oldDeck.trackId === track.id) {
+          this._fadeOutDeck(oldDeck, 0.03);
+        } else {
+          this.backgroundDecks.add(oldDeck);
+          this.activeDeck = null;
+        }
+      }
+      if (fadeCurrentOnPlay) {
+        for (const bg of Array.from(this.backgroundDecks)) {
+          this._fadeOutDeck(bg, crossfadeSec);
+        }
+      }
+      this.resetBassDetector();
+
+      let audioEl;
+      if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.url === resolvedUrl) {
+        audioEl = this.preloadedTrackListAudio.element;
+        this.preloadedTrackListAudio = null;
+      } else {
+        audioEl = new Audio();
+        audioEl.preload = 'auto';
+        audioEl.src = resolvedUrl;
+      }
+
+      const source = this.ctx.createMediaElementSource(audioEl);
+      const gain = this.ctx.createGain();
+      source.connect(gain);
+      gain.connect(this.musicBus);
+
+      const targetVol = logic.clamp((track.vol ?? 100) / 100, 0, 1);
+      const now = this.ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      if (fadeInSec > 0.02) {
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(targetVol, now + fadeInSec);
+      } else {
+        gain.gain.setValueAtTime(targetVol, now);
+      }
+
+      const deck = {
+        origin: 'tracklist',
+        cueId: null,
+        trackId: track.id,
+        playlistId,
+        title: track.title || window.api.baseName(track.file || ''),
+        fileName: window.api.baseName(track.file || ''),
+        url: resolvedUrl,
+        audio: audioEl,
+        source,
+        gain,
+        startAt: Math.max(0, Number(track.startAt) || 0),
+        endAt: Math.max(0, Number(track.endAt) || 0),
+        disposeTimer: null,
+        endCheckTimer: null,
+        endedHandled: false
+      };
+
+      this.activeDeck = deck;
+
+      const triggerEnd = () => {
+        if (deck.endedHandled) return;
+        deck.endedHandled = true;
+        const wasActive = this.activeDeck === deck;
+        this._disposeDeck(deck);
+        if (wasActive) {
+          this.activeDeck = null;
+        }
+        if (typeof this.onTrackListEnded === 'function') {
+          this.onTrackListEnded({
+            trackId: deck.trackId,
+            playlistId: deck.playlistId,
+            wasActive
+          });
+        }
+        this._notifyTrackListChange('ended', { trackId: deck.trackId, playlistId: deck.playlistId });
+      };
+
+      audioEl.onended = triggerEnd;
+      audioEl.onerror = () => {
+        const msg = `Không phát được bài "${deck.title}" (thiếu file hoặc định dạng không hỗ trợ).`;
+        if (typeof this.onAudioError === 'function') {
+          this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
+        }
+        this._disposeDeck(deck);
+        if (this.activeDeck === deck) this.activeDeck = null;
+        this._notifyTrackListChange('error', { trackId: track.id, message: msg });
+      };
+
+      if (deck.startAt > 0) {
+        const applyStart = () => {
+          try {
+            if (deck.startAt < (audioEl.duration || Infinity)) {
+              audioEl.currentTime = deck.startAt;
+            }
+          } catch (_) {}
+        };
+        if (audioEl.readyState >= 1) {
+          applyStart();
+        } else {
+          audioEl.addEventListener('loadedmetadata', applyStart, { once: true });
+        }
+      }
+
+      if (deck.endAt > deck.startAt) {
+        deck.endCheckTimer = setInterval(() => {
+          if (audioEl.currentTime >= deck.endAt) {
+            triggerEnd();
+          }
+        }, 80);
+      }
+
+      audioEl.play().catch((err) => {
+        const msg = `Không phát được "${deck.title}": ` + (err && err.message ? err.message : String(err));
+        if (typeof this.onAudioError === 'function') {
+          this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
+        }
+        this._disposeDeck(deck);
+        if (this.activeDeck === deck) this.activeDeck = null;
+        this._notifyTrackListChange('error', { trackId: track.id, message: msg });
+      });
+
+      this._notifyTrackListChange('play', { trackId: deck.trackId, playlistId: deck.playlistId });
+      return true;
     }
 
     seekActive(seconds) {
@@ -995,11 +1251,21 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       if (!this.activeDeck) {
         return {
           playing: false,
+          paused: false,
+          hasActiveDeck: false,
+          origin: null,
           cueId: null,
+          trackId: null,
+          playlistId: null,
+          cueTitle: '',
+          title: '',
           fileName: 'Chưa phát nhạc',
           currentTime: 0,
           duration: 0,
-          endAt: 0
+          rawDuration: 0,
+          startAt: 0,
+          endAt: 0,
+          remaining: 0
         };
       }
       const a = this.activeDeck.audio;
@@ -1007,15 +1273,25 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const effectiveEnd = this.activeDeck.endAt > this.activeDeck.startAt && duration > 0
         ? Math.min(duration, this.activeDeck.endAt)
         : duration;
+      const effDur = effectiveEnd || duration;
+      const cur = a.currentTime || 0;
       return {
-        playing: !a.paused,
-        cueId: this.activeDeck.cueId,
-        cueTitle: this.activeDeck.title,
-        fileName: this.activeDeck.fileName || this.activeDeck.title,
-        currentTime: a.currentTime || 0,
-        duration: effectiveEnd || duration,
+        playing: !a.paused && !a.ended,
+        paused: Boolean(a.paused && !a.ended),
+        hasActiveDeck: true,
+        origin: this.activeDeck.origin || 'cue',
+        cueId: this.activeDeck.cueId || null,
+        trackId: this.activeDeck.trackId || null,
+        playlistId: this.activeDeck.playlistId || null,
+        cueTitle: this.activeDeck.title || '',
+        title: this.activeDeck.title || this.activeDeck.fileName || '',
+        fileName: this.activeDeck.fileName || this.activeDeck.title || '',
+        currentTime: cur,
+        duration: effDur,
         rawDuration: duration,
-        endAt: this.activeDeck.endAt
+        startAt: this.activeDeck.startAt || 0,
+        endAt: this.activeDeck.endAt || 0,
+        remaining: effDur > 0 ? Math.max(0, effDur - cur) : 0
       };
     }
 
@@ -1132,8 +1408,10 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         !this.activeDeck.audio.ended
       );
       const hasFadingDeck = Boolean(
-        this.fadingDecks &&
-        Array.from(this.fadingDecks).some((d) => d && d.audio && !d.audio.paused && !d.audio.ended)
+        (this.fadingDecks &&
+          Array.from(this.fadingDecks).some((d) => d && d.audio && !d.audio.paused && !d.audio.ended)) ||
+        (this.backgroundDecks &&
+          Array.from(this.backgroundDecks).some((d) => d && d.audio && !d.audio.paused && !d.audio.ended))
       );
       const hasLiveVideo = this.isLiveVideoPlaying();
       const internalActive = (hasPlayingDeck || hasFadingDeck || hasLiveVideo) && this.analyser && this.freqBuffer;

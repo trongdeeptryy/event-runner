@@ -432,6 +432,9 @@
   }
 
   function drawSourceElementFitted(ctx, el, dstW, dstH) {
+    if (el.classList && el.classList.contains('blur-bg-media')) {
+      return;
+    }
     let srcW = 0;
     let srcH = 0;
     if (el.tagName === 'VIDEO') {
@@ -444,9 +447,22 @@
       srcH = el.naturalHeight;
     } else if (el.tagName === 'CANVAS') {
       if (el.width <= 0 || el.height <= 0) return;
-      ctx.drawImage(el, 0, 0, dstW, dstH);
-      return;
+      if (el.classList.contains('capture-freeze-canvas')) {
+        if (el.style.display === 'none') return;
+        srcW = el.width;
+        srcH = el.height;
+      } else {
+        ctx.drawImage(el, 0, 0, dstW, dstH);
+        return;
+      }
     } else {
+      return;
+    }
+
+    if (el.classList.contains('fit-fill')) {
+      try {
+        ctx.drawImage(el, 0, 0, dstW, dstH);
+      } catch (_) {}
       return;
     }
 
@@ -1541,13 +1557,20 @@
     return v;
   }
 
+  function resolveFitClass(fitMode) {
+    if (fitMode === 'cover') return 'fit-cover';
+    if (fitMode === 'fill') return 'fit-fill';
+    return 'fit-contain';
+  }
+
   function createMediaLayer(cue, url, mediaKind, token, opts) {
     const options = opts || {};
     const layer = document.createElement('div');
     layer.className = 'media-layer';
     layer.style.zIndex = String(options.zIndex || ++layerZ);
 
-    const fitClass = cue.fit === 'cover' ? 'fit-cover' : 'fit-contain';
+    const fitMode = ['contain', 'blur', 'cover', 'fill'].includes(cue.fit) ? cue.fit : 'contain';
+    const fitClass = resolveFitClass(fitMode);
     let destroyed = false;
 
     // 1. Nguồn Generator Canvas
@@ -1581,8 +1604,17 @@
 
     // 2. Nguồn Camera / Capture Device (getUserMedia)
     if (mediaKind === 'camera') {
+      const bgVideo = fitMode === 'blur' ? document.createElement('video') : null;
+      if (bgVideo) {
+        bgVideo.className = 'blur-bg-media';
+        bgVideo.autoplay = true;
+        bgVideo.muted = true;
+        bgVideo.playsInline = true;
+        layer.appendChild(bgVideo);
+      }
+
       const v = document.createElement('video');
-      v.className = fitClass;
+      v.className = `fg-media ${fitClass}`;
       v.autoplay = true;
       v.muted = true;
       v.playsInline = true;
@@ -1601,6 +1633,9 @@
         stopStream(camStream);
         camStream = null;
         try { v.srcObject = null; } catch (_) {}
+        if (bgVideo) {
+          try { bgVideo.srcObject = null; } catch (_) {}
+        }
       };
 
       const cameraId = typeof cue.cameraId === 'string' ? cue.cameraId.trim() : '';
@@ -1640,6 +1675,10 @@
           camStream = stream;
           v.srcObject = stream;
           v.play().catch(() => {});
+          if (bgVideo) {
+            bgVideo.srcObject = stream;
+            bgVideo.play().catch(() => {});
+          }
           finish();
         }).catch(() => {
           clearTimeout(timeoutId);
@@ -1657,10 +1696,17 @@
       return { layer, readyPromise };
     }
 
-    // 3. Nguồn Ảnh tĩnh
+    // 3. Nguồn Ảnh tĩnh (hỗ trợ cả 4 kiểu khung hình: contain, blur, cover, fill)
     if (mediaKind === 'image') {
+      if (fitMode === 'blur') {
+        const bgImg = document.createElement('img');
+        bgImg.className = 'blur-bg-media';
+        bgImg.alt = '';
+        bgImg.src = url;
+        layer.appendChild(bgImg);
+      }
       const img = document.createElement('img');
-      img.className = fitClass;
+      img.className = `fg-media ${fitClass}`;
       img.alt = '';
       img.onerror = () => {
         if (!destroyed && !options.isTbar) {
@@ -1685,15 +1731,20 @@
       return { layer, readyPromise: Promise.resolve() };
     }
 
-    // 5. Nguồn Video (Dual-Video Crossfade Loop chạy chung trong masterMotionLoop)
+    // 5. Nguồn Video (Dual-Video Crossfade Loop + hỗ trợ cả viền mờ blur)
     const mutedAll = Boolean(options.muted);
     const cueAudio = {
       vsound: mutedAll ? false : (cue.vsound !== undefined ? Boolean(cue.vsound) : true),
       vvol: logic.clamp(cue.vvol ?? 100, 0, 100)
     };
-    const vA = createVideoElement(url, fitClass, mutedAll || !cueAudio.vsound);
+    const vBg = fitMode === 'blur' ? createVideoElement(url, 'blur-bg-media', true) : null;
+    if (vBg) {
+      vBg.loop = cue.loop !== false;
+      layer.appendChild(vBg);
+    }
+    const vA = createVideoElement(url, `fg-media ${fitClass}`, mutedAll || !cueAudio.vsound);
     const shouldLoop = cue.loop !== false;
-    const vB = shouldLoop ? createVideoElement(url, fitClass, true) : null;
+    const vB = shouldLoop ? createVideoElement(url, `fg-media ${fitClass}`, true) : null;
 
     if (!mutedAll) {
       applyAudioToVideo(vA, cueAudio.vsound, cueAudio.vvol);
@@ -1750,6 +1801,10 @@
         if (settled) return;
         settled = true;
         if (!destroyed && (!options.isShow || token === showToken)) {
+          if (vBg) {
+            vBg.playbackRate = playbackSpeed;
+            vBg.play().catch(() => {});
+          }
           vA.play().catch(() => {
             if (!destroyed && vA.paused) {
               vA.addEventListener('canplay', () => {
@@ -2014,7 +2069,12 @@
   function resolveCueMediaKind(cue, cmdKind) {
     if (cue && cue.sourceType === 'camera') return 'camera';
     if (cue && cue.sourceType === 'generator') return 'generator';
-    if (cmdKind === 'camera' || cmdKind === 'generator' || cmdKind === 'image' || cmdKind === 'video') {
+    if (
+      cmdKind === 'camera' ||
+      cmdKind === 'generator' ||
+      cmdKind === 'image' ||
+      cmdKind === 'video'
+    ) {
       return cmdKind;
     }
     return cue && cue.vis && logic.detectMediaKind(cue.vis) === 'image' ? 'image' : 'video';
@@ -2033,7 +2093,10 @@
     applyTextOverlay(cue.text);
 
     const effKind = resolveCueMediaKind(cue, cmd.mediaKind);
-    const hasVisualSource = effKind === 'camera' || effKind === 'generator' || Boolean(cmd.url);
+    const hasVisualSource =
+      effKind === 'camera' ||
+      effKind === 'generator' ||
+      Boolean(cmd.url);
 
     if (!hasVisualSource) {
       if (!cue.keepAudio && activeLayer && activeLayer._videos) {
@@ -2065,7 +2128,7 @@
       isOverlay: false,
       vjIndex: 0
     });
-    nextLayer.style.opacity = cue.tr === 'cut' ? '1' : '0';
+    nextLayer.style.opacity = '0';
     layerContainer.appendChild(nextLayer);
 
     await readyPromise;

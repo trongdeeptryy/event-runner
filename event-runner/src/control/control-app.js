@@ -48,7 +48,9 @@
       masterFx: logic.createDefaultMasterFx(),
       outputMapping: logic.createDefaultOutputMapping(),
       dmxConfig: logic.createDefaultDmxConfig(),
-      oscConfig: logic.createDefaultOscConfig()
+      oscConfig: logic.createDefaultOscConfig(),
+      playlists: logic.normalizePlaylists(),
+      trackListConfig: logic.createDefaultTrackListConfig()
     };
   }
 
@@ -131,6 +133,7 @@
   let vjDeckUi = null;
   let overlaysUi = null;
   let ledDmxUi = null;
+  let trackListUi = null;
 
   const thumbImageCache = new Map();
   const MAX_THUMB_CACHE = 80;
@@ -287,6 +290,7 @@
     audioEngine.setRehearsalMode(state.rehearsalMode);
     renderCueList();
     if (vjDeckUi) vjDeckUi.render();
+    if (trackListUi) trackListUi.render();
     syncAllToggleSections(getSelectedCue());
     syncLivePreviewVideoAudio();
     syncAnalysisSourceRouting();
@@ -402,6 +406,14 @@
         }
       }
     }
+    if (Array.isArray(state.project.playlists)) {
+      for (const pl of state.project.playlists) {
+        if (!pl || !Array.isArray(pl.tracks)) continue;
+        for (const tr of pl.tracks) {
+          if (tr && tr.file) paths.add(tr.file);
+        }
+      }
+    }
 
     if (paths.size === 0) {
       state.fileExistsMap = {};
@@ -410,6 +422,7 @@
     const res = await window.api.checkFilesExist(Array.from(paths), state.projectFilePath);
     state.fileExistsMap = res || {};
     renderCueList();
+    if (trackListUi) trackListUi.renderTable();
   }
 
   function showBanner(text) {
@@ -612,13 +625,25 @@
       });
     }
 
-    audioEngine.playCue(cue, audUrl);
+    const tlCfg = state.project.trackListConfig || logic.createDefaultTrackListConfig();
+    const keepTrackListDeck = !audUrl && audioEngine.activeDeck && audioEngine.activeDeck.origin === 'tracklist';
+    audioEngine.playCue(cue, audUrl, {
+      fadeTrackOnCueAudio: tlCfg.fadeTrackOnCueAudio !== false,
+      crossfadeSec: tlCfg.crossfadeSec
+    });
     if (cue.aud) {
       audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 96).then((res) => {
         if (res && res.peaks) state.activeTrackPeaks = res.peaks;
       });
-    } else if (!cue.keepAudio) {
+    } else if (!cue.keepAudio && !keepTrackListDeck) {
       state.activeTrackPeaks = null;
+    }
+    if (trackListUi) {
+      trackListUi.renderNowPlayingStatic();
+      if (audUrl) {
+        trackListUi.renderTable();
+        trackListUi.renderSummary();
+      }
     }
 
     state.liveCueId = cue.id;
@@ -764,13 +789,7 @@
         layer.appendChild(empty);
       }
       const oldLayers = Array.from(nextBox.querySelectorAll('.preview-layer'));
-      oldLayers.forEach((old) => {
-        const oldVid = old.querySelector('video');
-        if (oldVid) {
-          try { oldVid.pause(); oldVid.removeAttribute('src'); } catch (_) {}
-          setTimeout(() => { try { oldVid.load(); } catch (_) {} }, 0);
-        }
-      });
+      oldLayers.forEach((old) => cleanupPreviewLayerMedia(old));
       nextBox.innerHTML = '';
       nextBox.appendChild(layer);
       return;
@@ -853,6 +872,11 @@
       audioEngine.syncLiveVideoElement(localVid, false, 0, false, 0);
       localVid.muted = true;
     }
+    if (trackListUi) {
+      trackListUi.renderTable();
+      trackListUi.renderSummary();
+      trackListUi.renderNowPlayingStatic();
+    }
     window.api.appendShowLog('PANIC: TẮT NHẠC DẦN (2s)');
   }
 
@@ -871,6 +895,11 @@
       const deckState = vjDeckUi.getDeckState();
       deckState.layers.forEach((l) => { l.activeClipId = null; });
       vjDeckUi.render();
+    }
+    if (trackListUi) {
+      trackListUi.renderTable();
+      trackListUi.renderSummary();
+      trackListUi.renderNowPlayingStatic();
     }
 
     if (!state.rehearsalMode) {
@@ -1893,7 +1922,7 @@
     const v = getTopLivePreviewVideo();
     if (!v) return;
     const liveCue = getLiveCue();
-    if (!liveCue) {
+    if (!liveCue || (liveCue.sourceType && liveCue.sourceType !== 'media')) {
       audioEngine.syncLiveVideoElement(v, false, 0, false, 0);
       v.muted = true;
       return;
@@ -1946,6 +1975,42 @@
         sinkId: state.settings.audioDeviceId || ''
       });
     }
+  }
+
+  function cleanupPreviewLayerMedia(layerEl) {
+    if (!layerEl) return;
+    layerEl._destroyed = true;
+    if (typeof layerEl._cleanupCustom === 'function') {
+      try { layerEl._cleanupCustom(); } catch (_) {}
+      layerEl._cleanupCustom = null;
+    }
+    const vid = layerEl.querySelector('video');
+    if (!vid) return;
+    if (vid._captureStream || vid.srcObject) {
+      const st = vid._captureStream || vid.srcObject;
+      if (st && typeof st.getTracks === 'function') {
+        st.getTracks().forEach((t) => {
+          try { t.stop(); } catch (_) {}
+        });
+      }
+      vid._captureStream = null;
+      try { vid.srcObject = null; } catch (_) {}
+      return;
+    }
+    audioEngine.disconnectLiveVideoElement(vid);
+    try {
+      vid.pause();
+      vid.removeAttribute('src');
+    } catch (_) {}
+    setTimeout(() => {
+      try { vid.load(); } catch (_) {}
+    }, 0);
+  }
+
+  function resolvePreviewObjectFit(fitMode) {
+    if (fitMode === 'cover') return 'cover';
+    if (fitMode === 'fill') return 'fill';
+    return 'contain';
   }
 
   function renderPreviewBox(boxEl, cue, emptyText, withBlurBackdrop, animateTransition) {
@@ -2002,11 +2067,12 @@
     } else {
       const url = window.api.toFileUrl(cue.vis, state.projectFilePath);
       const kind = logic.detectMediaKind(cue.vis);
-      const fitStyle = cue.fit === 'cover' ? 'cover' : 'contain';
+      const fitStyle = resolvePreviewObjectFit(cue.fit);
+      const wantBlurBg = withBlurBackdrop || cue.fit === 'blur';
 
       if (kind === 'image') {
         let bg = null;
-        if (withBlurBackdrop) {
+        if (wantBlurBg) {
           bg = document.createElement('img');
           bg.className = 'preview-backdrop';
           bg.onerror = () => { if (bg.parentNode) bg.remove(); };
@@ -2060,11 +2126,7 @@
           { duration: durMs, easing: 'ease-in-out', fill: 'forwards' }
         );
         outA.onfinish = () => {
-          if (oldVid) {
-            audioEngine.disconnectLiveVideoElement(oldVid);
-            try { oldVid.pause(); oldVid.removeAttribute('src'); } catch (_) {}
-            setTimeout(() => { try { oldVid.load(); } catch (_) {} }, 0);
-          }
+          cleanupPreviewLayerMedia(old);
           if (old.parentNode) old.parentNode.removeChild(old);
         };
       });
@@ -2078,14 +2140,7 @@
         if (boxEl.id === 'live-preview-box') syncLivePreviewVideoAudio();
       };
     } else {
-      oldLayers.forEach((old) => {
-        const oldVid = old.querySelector('video');
-        if (oldVid) {
-          audioEngine.disconnectLiveVideoElement(oldVid);
-          try { oldVid.pause(); oldVid.removeAttribute('src'); } catch (_) {}
-          setTimeout(() => { try { oldVid.load(); } catch (_) {} }, 0);
-        }
-      });
+      oldLayers.forEach((old) => cleanupPreviewLayerMedia(old));
       boxEl.innerHTML = '';
       boxEl.appendChild(layer);
       if (boxEl.id === 'live-preview-box') syncLivePreviewVideoAudio();
@@ -2329,8 +2384,9 @@
 
     $('ed-name').value = cue.name;
     $('ed-note').value = cue.note;
-    $('ed-source-type').value = cue.sourceType || 'media';
-    syncCueSourceTypeVisibility(cue.sourceType || 'media');
+    const effSrcType = ['media', 'camera', 'generator'].includes(cue.sourceType) ? cue.sourceType : 'media';
+    $('ed-source-type').value = effSrcType;
+    syncCueSourceTypeVisibility(effSrcType);
     $('ed-camera-id').value = cue.cameraId || '';
     $('ed-generator').value = cue.generator || 'laser-beams';
     $('ed-vis').value = cue.vis || '';
@@ -2535,6 +2591,7 @@
     renderEditor();
     if (vjDeckUi) vjDeckUi.render();
     if (overlaysUi) overlaysUi.render();
+    if (trackListUi) trackListUi.render();
     if (ledDmxUi) {
       ledDmxUi.renderQuickDeck();
       ledDmxUi.renderInspectorTab();
@@ -3031,8 +3088,12 @@
     }
     $('beat-rate').textContent = `${(beatRateTimestamps.length / 2).toFixed(1)} /s`;
 
-    if (track.playing && track.cueTitle) {
-      $('track-name').textContent = `${track.cueTitle} — ${track.fileName}`;
+    if (track.hasActiveDeck && track.origin === 'tracklist') {
+      const pauseTag = track.paused ? ' (Tạm dừng)' : '';
+      $('track-name').textContent = `Track List · ${track.title || track.fileName}${pauseTag}`;
+    } else if (track.hasActiveDeck && track.cueTitle) {
+      const pauseTag = track.paused ? ' (Tạm dừng)' : '';
+      $('track-name').textContent = `${track.cueTitle} — ${track.fileName}${pauseTag}`;
     } else if (extOn) {
       $('track-name').textContent = '🎧 Đang nhận tín hiệu trực tiếp từ Mixer / DJ (Line-In)';
     } else {
@@ -3042,6 +3103,10 @@
 
     if (!state.isSeekingAudio) {
       $('track-seek').value = String(Math.round(progressRatio * 1000));
+    }
+
+    if (trackListUi) {
+      trackListUi.tick(nowMs, track);
     }
 
     const cdEl = $('live-countdown');
@@ -3780,17 +3845,30 @@
       audioEngine.setSfxVolume(val);
     });
 
-    $('track-seek').addEventListener('mousedown', () => { state.isSeekingAudio = true; });
-    $('track-seek').addEventListener('mouseup', () => {
+    $('track-seek').addEventListener('mousedown', (e) => {
+      const track = audioEngine.getCurrentTrackInfo();
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) {
+        e.preventDefault();
+        trackListUi.showSeekLockHint();
+        return;
+      }
+      state.isSeekingAudio = true;
+    });
+    $('track-seek').addEventListener('mouseup', (e) => {
+      if (!state.isSeekingAudio) return;
       state.isSeekingAudio = false;
       const track = audioEngine.getCurrentTrackInfo();
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) return;
       if (track.duration > 0) {
         audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
       }
     });
     $('track-seek').addEventListener('change', () => {
-      state.isSeekingAudio = false;
       const track = audioEngine.getCurrentTrackInfo();
+      if (track.origin === 'tracklist' && trackListUi && !state.isSeekingAudio && !trackListUi.getConfig().allowSeek) {
+        return;
+      }
+      state.isSeekingAudio = false;
       if (track.duration > 0) {
         audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
       }
@@ -3932,23 +4010,46 @@
       c.name = el.value.trim() || 'Cue chưa đặt tên';
     });
     bindCueEdit('ed-note', 'input', (c, el) => { if (!state.showMode) c.note = el.value; });
-    bindCueEdit('ed-source-type', 'change', (c, el) => {
+    $('ed-source-type').addEventListener('change', (e) => {
       if (state.showMode) return;
-      c.sourceType = ['media', 'camera', 'generator'].includes(el.value) ? el.value : 'media';
-      syncCueSourceTypeVisibility(c.sourceType);
-      if (c.sourceType === 'camera') refreshCameraDevices();
+      const cue = getSelectedCue();
+      if (!cue) return;
+      const st = ['media', 'camera', 'generator'].includes(e.target.value) ? e.target.value : 'media';
+      cue.sourceType = st;
+      syncCueSourceTypeVisibility(st);
+      if (st === 'camera') refreshCameraDevices();
+      scheduleAutosave();
+      renderCueList();
+      renderMonitors();
+      if (cue.id === state.liveCueId && !state.rehearsalMode) {
+        const { visUrl, visKind } = resolveCueVisualInfo(cue);
+        window.api.sendToLed({
+          type: 'show',
+          cue: { ...JSON.parse(JSON.stringify(cue)), tr: 'fade', dur: 0.3 },
+          url: visUrl,
+          mediaKind: visKind,
+          masterVol: Number($('master-vol').value),
+          sinkId: state.settings.audioDeviceId || ''
+        });
+      } else {
+        preloadCue(cue);
+      }
+      pushStageUpdate(false);
     });
+
     bindCueEdit('ed-camera-id', 'change', (c, el) => {
       if (!state.showMode) c.cameraId = el.value || '';
     });
     $('btn-refresh-cameras').addEventListener('click', () => refreshCameraDevices());
+
     bindCueEdit('ed-generator', 'change', (c, el) => {
       if (!state.showMode) c.generator = el.value || 'laser-beams';
     });
     bindCueEdit('ed-tr', 'change', (c, el) => { if (!state.showMode) c.tr = el.value; });
     bindCueEdit('ed-dur', 'input', (c, el) => { if (!state.showMode) c.dur = logic.clamp(el.value, 0, 10); });
     bindCueEdit('ed-fit', 'change', (c, el) => {
-      if (!state.showMode) c.fit = el.value === 'cover' ? 'cover' : 'contain';
+      if (state.showMode) return;
+      c.fit = ['contain', 'blur', 'cover', 'fill'].includes(el.value) ? el.value : 'contain';
     });
     bindCueEdit('ed-loop', 'change', (c, el) => { if (!state.showMode) c.loop = el.checked; });
     $('ed-vsound').addEventListener('change', (e) => {
@@ -4637,6 +4738,45 @@
       getCurrentBpm: () => state.masterBpm
     });
 
+    trackListUi = new window.EventRunnerTrackListUi({
+      logic,
+      audioEngine,
+      getProject: () => state.project,
+      getProjectFilePath: () => state.projectFilePath,
+      getFileExistsMap: () => state.fileExistsMap,
+      getCodecErrorMap: () => state.codecErrorMap,
+      isShowMode: () => state.showMode,
+      pushUndo: pushUndoSnapshot,
+      scheduleAutosave,
+      showBanner,
+      verifyAllMediaFiles,
+      extractDroppedPaths: extractDroppedFilePaths,
+      isExternalFileDrag,
+      onPlaybackChanged: (action, trackObj) => {
+        syncAnalysisSourceRouting();
+        const liveCue = getLiveCue();
+        if (liveCue && liveCue.fx) {
+          audioEngine.configureBassAnalysis(liveCue.fx);
+        }
+        const curTrack = audioEngine.getCurrentTrackInfo();
+        if (curTrack.hasActiveDeck && curTrack.origin === 'tracklist') {
+          const pauseTag = curTrack.paused ? ' (Tạm dừng)' : '';
+          $('track-name').textContent = `Track List · ${curTrack.title || curTrack.fileName}${pauseTag}`;
+        } else if (!curTrack.hasActiveDeck) {
+          $('track-name').textContent = 'Chưa phát nhạc';
+        }
+        if (action === 'play' && trackObj && trackObj.file) {
+          audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 96).then((res) => {
+            if (res && res.peaks) state.activeTrackPeaks = res.peaks;
+          });
+        } else if (action === 'stop' || action === 'ended') {
+          if (!audioEngine.activeDeck) state.activeTrackPeaks = null;
+        }
+        pushStageUpdate(true);
+        syncRemoteState();
+      }
+    });
+
     const inputMapper = new window.EventRunnerInputMapper({
       onGo: handleGo,
       onSelectDelta: handleSelectDelta,
@@ -4666,6 +4806,10 @@
       onQuickCut: () => triggerSelectedWithTransition('cut', 0),
       onToggleOverlay: (num) => overlaysUi && overlaysUi.toggleOverlay(num),
       onTriggerVjCol: (colIdx) => vjDeckUi && vjDeckUi.triggerColumn(colIdx),
+      onTrackListPlay: () => trackListUi && trackListUi.playArmedTrack(),
+      onTrackListPause: () => trackListUi && trackListUi.togglePlayOrPause(),
+      onTrackListFade3s: () => trackListUi && trackListUi.fadeOut3s(),
+      onTrackListSelectDelta: (delta) => trackListUi && trackListUi.selectDelta(delta),
       onMidiClockBeat: (bpm) => setMasterBpm(bpm, false),
       onMidiTbar: (norm) => handleTbarInput(Math.round(logic.clamp(norm, 0, 1) * 100)),
       onMidiDimmer: (norm) => {
@@ -4894,6 +5038,7 @@
       if (path) state.codecErrorMap[path] = true;
       showBanner(message);
       renderCueList();
+      if (trackListUi) trackListUi.renderTable();
     };
 
     window.api.onLedStatusChanged(({ led, displays, alert }) => {
@@ -4985,6 +5130,7 @@
     vjDeckUi.bindStaticEvents();
     overlaysUi.bindEvents();
     ledDmxUi.bindEvents();
+    trackListUi.bindEvents();
 
     refreshAllUi();
     await verifyAllMediaFiles();
@@ -4998,11 +5144,12 @@
     syncLivePreviewVideoAudio();
     renderStageDisplayUi(stageStatus, displays);
 
-    await Promise.all([
+    const bootTasks = [
       refreshAudioDevices(),
       refreshInputDevices(),
       refreshCameraDevices()
-    ]);
+    ];
+    await Promise.all(bootTasks);
 
     if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
       navigator.mediaDevices.addEventListener('devicechange', () => {

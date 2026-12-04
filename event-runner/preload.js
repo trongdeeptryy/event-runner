@@ -117,8 +117,10 @@ contextBridge.exposeInMainWorld('api', {
 
   // Chọn & kiểm tra media
   pickAudio: () => ipcRenderer.invoke('media:pickAudio'),
+  pickAudios: () => ipcRenderer.invoke('media:pickAudios'),
   pickVisual: () => ipcRenderer.invoke('media:pickVisual'),
   pickBatchVisuals: () => ipcRenderer.invoke('media:pickBatchVisuals'),
+  exportTextFile: (payload) => ipcRenderer.invoke('tracklist:exportLog', payload),
   checkFilesExist: (paths, projectFilePath) =>
     ipcRenderer.invoke('media:checkExists', { paths, projectFilePath }),
   readMediaBuffer: (filePath, projectFilePath) =>

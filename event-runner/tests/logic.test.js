@@ -406,3 +406,126 @@ test('v3.0 Pro schema & helpers: constants, factories, VJ Deck A pre-population,
   assert.equal(typeof det.processBlock, 'function');
   assert.deepEqual(det.getLastMetrics().env, 0);
 });
+
+test('Tương thích dự án cũ từng lưu sourceType="capture"/"window": tự chuẩn hóa an toàn về "media"', () => {
+  const legacyProject = logic.validateAndMigrateProject({
+    version: 2,
+    cues: [
+      { id: 'old-1', name: 'Slide Cũ', vis: 'bg.jpg', fit: 'contain' },
+      { id: 'old-2', name: 'Cue Chia Sẻ Cũ', sourceType: 'capture', fit: 'blur' },
+      { id: 'old-3', name: 'Cue Cửa Sổ Cũ', sourceType: 'window' }
+    ]
+  });
+  assert.equal(legacyProject.ok, true);
+  assert.equal(legacyProject.project.cues[0].sourceType, 'media');
+  assert.equal(legacyProject.project.cues[1].sourceType, 'media');
+  assert.equal(legacyProject.project.cues[1].fit, 'blur');
+  assert.equal(legacyProject.project.cues[2].sourceType, 'media');
+});
+
+// ==================== TEST 26-30: TRACK LIST NHẠC THỦ CÔNG (5 HÀM THUẦN) ====================
+test('26. moveItem(arr, from, to) di chuyển phần tử thuần và không làm đổi mảng gốc', () => {
+  const orig = ['A', 'B', 'C', 'D'];
+  const r1 = logic.moveItem(orig, 0, 2);
+  assert.deepEqual(r1, ['B', 'C', 'A', 'D']);
+  assert.deepEqual(orig, ['A', 'B', 'C', 'D']);
+
+  const r2 = logic.moveItem(orig, 3, 0);
+  assert.deepEqual(r2, ['D', 'A', 'B', 'C']);
+
+  // Chỉ số ngoài biên được kẹp an toàn
+  assert.deepEqual(logic.moveItem(orig, -5, 99), ['B', 'C', 'D', 'A']);
+  assert.deepEqual(logic.moveItem([], 0, 1), []);
+  assert.deepEqual(logic.moveItem(['X'], 0, 0), ['X']);
+});
+
+test('27. formatTime(sec) định dạng mm:ss chính xác và an toàn với biên/NaN', () => {
+  assert.equal(logic.formatTime(0), '00:00');
+  assert.equal(logic.formatTime(5), '00:05');
+  assert.equal(logic.formatTime(65.9), '01:05');
+  assert.equal(logic.formatTime(600), '10:00');
+  assert.equal(logic.formatTime(3661), '61:01');
+  assert.equal(logic.formatTime(-12), '00:00');
+  assert.equal(logic.formatTime(NaN), '00:00');
+  assert.equal(logic.formatCountdown(29.2), '-00:30');
+  assert.equal(logic.formatDurationHms(3661), '01:01:01');
+});
+
+test('28. computeRemaining(list) tính tổng thời lượng & phần còn lại các bài chưa phát', () => {
+  const tracks = [
+    { id: 't1', duration: 180, status: 'played' },
+    { id: 't2', duration: 240, status: 'playing' },
+    { id: 't3', duration: 200, startAt: 20, endAt: 140, status: 'idle' }, // hiệu dụng 120s
+    { id: 't4', duration: 90, status: 'idle' }
+  ];
+  const res = logic.computeRemaining(tracks);
+  assert.equal(res.totalSec, 180 + 240 + 120 + 90);
+  assert.equal(res.remainingSec, 240 + 120 + 90);
+  assert.equal(res.totalCount, 4);
+  assert.equal(res.remainingCount, 3);
+  assert.equal(res.playedCount, 1);
+
+  // Hỗ trợ truyền thẳng đối tượng playlist
+  const fromPl = logic.computeRemaining({ id: 'pl-1', name: 'Karaoke', tracks });
+  assert.equal(fromPl.remainingSec, res.remainingSec);
+});
+
+test('29. scheduleDelta(planned, actualDate) tính độ lệch trễ (+) / sớm (−) theo giây', () => {
+  const lateDate = new Date(2026, 10, 29, 20, 2, 10); // 20:02:10 vs 20:00 -> +130s (+02:10)
+  assert.equal(logic.scheduleDelta('20:00', lateDate), 130);
+  assert.equal(logic.formatDeltaSeconds(130), '+02:10');
+
+  const earlyDate = new Date(2026, 10, 29, 19, 59, 30); // 19:59:30 vs 20:00 -> -30s (−00:30)
+  assert.equal(logic.scheduleDelta('20:00', earlyDate), -30);
+  assert.equal(logic.formatDeltaSeconds(-30), '−00:30');
+
+  // Truyền dạng chuỗi HH:mm:ss
+  assert.equal(logic.scheduleDelta('08:30', '08:30:00'), 0);
+
+  // Qua nửa đêm: dự kiến 23:59, phát thực tế 00:01 -> trễ +120s
+  assert.equal(logic.scheduleDelta('23:59', '00:01:00'), 120);
+
+  // Đầu vào không hợp lệ trả về null
+  assert.equal(logic.scheduleDelta('', lateDate), null);
+  assert.equal(logic.scheduleDelta('25:99', lateDate), null);
+  assert.equal(logic.scheduleDelta('20:00', null), null);
+});
+
+test('30. migrateProject(oldJson) mở dự án cũ không có playlists không lỗi và chuẩn hóa đầy đủ', () => {
+  const oldJson = {
+    version: 2,
+    cues: [{ id: 'c1', name: 'Khai mạc', vis: 'open.jpg' }]
+  };
+  const migrated = logic.migrateProject(oldJson);
+  assert.equal(migrated.ok, true);
+  assert.equal(migrated.warnings.length, 0);
+  assert.equal(Array.isArray(migrated.project.playlists), true);
+  assert.equal(migrated.project.playlists.length, 1);
+  assert.equal(migrated.project.playlists[0].name, 'Chương trình');
+  assert.equal(migrated.project.playlists[0].afterEnd, 'stop');
+  assert.deepEqual(migrated.project.playlists[0].tracks, []);
+  assert.equal(migrated.project.trackListConfig.crossfadeSec, 1.5);
+  assert.equal(migrated.project.trackListConfig.fadeCurrentOnPlay, true);
+  assert.equal(migrated.project.trackListConfig.fadeTrackOnCueAudio, true);
+
+  // Chuẩn hóa playlist đã có dữ liệu bài nhạc
+  const withPl = logic.migrateProject({
+    version: 2,
+    cues: [],
+    playlists: [
+      {
+        id: 'pl-k',
+        name: 'Karaoke',
+        afterEnd: 'next',
+        tracks: [
+          { id: 'tr-1', title: 'Sóng gió', file: 'C:/music/song-gio.mp3', duration: 245, plannedTime: '20:15', note: 'Ca sĩ A' }
+        ]
+      }
+    ]
+  });
+  assert.equal(withPl.ok, true);
+  assert.equal(withPl.project.playlists[0].afterEnd, 'next');
+  assert.equal(withPl.project.playlists[0].tracks[0].title, 'Sóng gió');
+  assert.equal(withPl.project.playlists[0].tracks[0].plannedTime, '20:15');
+  assert.equal(withPl.project.playlists[0].tracks[0].status, 'idle');
+});
