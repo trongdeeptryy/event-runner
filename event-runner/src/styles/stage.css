@@ -1,17 +1,17 @@
-/* Event Runner — Stage Display (Graphite FOH Console, high-contrast confidence monitor; UI direction via unslop by Damir Sokolovsky @heydamir, CC BY 4.0) */
+/* Event Runner — Stage Display (Pro-Stage Dark UI, high-contrast confidence monitor) */
 :root {
-  --stage-bg: #0f0f10;
-  --stage-panel: #161618;
-  --stage-panel-alt: #19191b;
-  --stage-border: rgba(237, 237, 237, 0.1);
-  --stage-border-subtle: rgba(237, 237, 237, 0.06);
-  --stage-text: #ededed;
-  --stage-text-sec: #a1a1a6;
-  --stage-muted: #85858b;
-  --stage-accent: #e09124;
-  --stage-accent-text: #f0ab4c;
-  --stage-live: #4cc38a;
-  --stage-urgent: #e5484d;
+  --stage-bg: #090B0E;
+  --stage-panel: #11141A;
+  --stage-panel-alt: #181C24;
+  --stage-border: rgba(255, 255, 255, 0.08);
+  --stage-border-subtle: rgba(255, 255, 255, 0.05);
+  --stage-text: #F1F5F9;
+  --stage-text-sec: #94A3B8;
+  --stage-muted: #64748B;
+  --stage-accent: #F59E0B;
+  --stage-accent-text: #FBBF24;
+  --stage-live: #10B981;
+  --stage-urgent: #EF4444;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -151,7 +151,7 @@ body {
   align-items: center;
   gap: clamp(12px, 1.5vw, 20px);
   background: var(--stage-accent);
-  color: #0f0f10;
+  color: #090B0E;
   border-radius: 12px;
   padding: clamp(12px, 1.4vh, 16px) clamp(16px, 2vw, 24px);
 }
@@ -160,7 +160,7 @@ body {
   flex-shrink: 0;
   font-size: clamp(12px, 1.1vw, 15px);
   font-weight: 600;
-  background: #0f0f10;
+  background: #090B0E;
   color: var(--stage-accent-text);
   padding: 4px 12px;
   border-radius: 6px;
@@ -224,9 +224,9 @@ body {
 }
 
 .pill-live {
-  background: rgba(76, 195, 138, 0.14);
+  background: rgba(16, 185, 129, 0.14);
   color: var(--stage-live);
-  border: 1px solid rgba(76, 195, 138, 0.4);
+  border: 1px solid rgba(16, 185, 129, 0.4);
 }
 
 .pill-live .tally-dot {
@@ -234,9 +234,9 @@ body {
 }
 
 .pill-next {
-  background: rgba(224, 145, 36, 0.12);
+  background: rgba(245, 158, 11, 0.12);
   color: var(--stage-accent-text);
-  border: 1px solid rgba(224, 145, 36, 0.4);
+  border: 1px solid rgba(245, 158, 11, 0.4);
 }
 
 .pill-next .tally-dot {
@@ -364,13 +364,13 @@ body {
 .beat-dot.active {
   background: var(--stage-accent);
   border-color: var(--stage-accent);
-  color: #0f0f10;
+  color: #090B0E;
 }
 
 .beat-dot.active.downbeat {
   background: var(--stage-live);
   border-color: var(--stage-live);
-  color: #0f0f10;
+  color: #090B0E;
 }
 
 .beat-bar-track {

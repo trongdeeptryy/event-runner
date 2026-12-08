@@ -947,6 +947,7 @@
   function toggleBlackout(explicitState) {
     state.blackout = explicitState !== undefined ? Boolean(explicitState) : !state.blackout;
     $('btn-blackout').classList.toggle('active', state.blackout);
+    if ($('btn-top-blackout')) $('btn-top-blackout').classList.toggle('active', state.blackout);
     if ($('btn-sw-ftb')) $('btn-sw-ftb').classList.toggle('active', state.blackout);
     if (!state.rehearsalMode) {
       window.api.sendToLed({ type: 'blackout', on: state.blackout });
@@ -981,6 +982,7 @@
     state.activeTrackPeaks = null;
     state.blackout = false;
     $('btn-blackout').classList.remove('active');
+    if ($('btn-top-blackout')) $('btn-top-blackout').classList.remove('active');
     if ($('btn-sw-ftb')) $('btn-sw-ftb').classList.remove('active');
     if ($('tbar-slider')) $('tbar-slider').value = '0';
     if ($('tbar-pct')) $('tbar-pct').textContent = '0%';
@@ -2398,11 +2400,27 @@
   }
 
   function renderMonitors() {
+    const btnToggleLivePrev = $('btn-toggle-live-preview');
+    if (btnToggleLivePrev && !btnToggleLivePrev.dataset.bound) {
+      btnToggleLivePrev.dataset.bound = '1';
+      state.hideLivePreview = localStorage.getItem('er_hide_live_preview') === '1';
+      btnToggleLivePrev.textContent = state.hideLivePreview ? 'Hiện Preview' : 'Ẩn Preview';
+      btnToggleLivePrev.addEventListener('click', () => {
+        state.hideLivePreview = !state.hideLivePreview;
+        localStorage.setItem('er_hide_live_preview', state.hideLivePreview ? '1' : '0');
+        btnToggleLivePrev.textContent = state.hideLivePreview ? 'Hiện Preview' : 'Ẩn Preview';
+        renderMonitors();
+      });
+    }
     const liveCue = getLiveCue();
     const nextCue = getSelectedCue();
     renderMonitorHeadersOnly();
     renderPreviewBox($('next-preview-box'), nextCue, 'Chọn một Cue bên trái', true, false);
-    renderPreviewBox($('live-preview-box'), liveCue, 'Màn hình LED đang chờ', false, true);
+    if (state.hideLivePreview) {
+      renderPreviewBox($('live-preview-box'), null, 'Đã ẩn Live Preview (tiết kiệm GPU)', false, true);
+    } else {
+      renderPreviewBox($('live-preview-box'), liveCue, 'Màn hình LED đang chờ', false, true);
+    }
   }
 
   function renderFxPresets() {
@@ -4002,6 +4020,7 @@
     // Nút GO & Nút chức năng & Bảng 6 ô SFX
     $('btn-go').addEventListener('click', handleGo);
     $('btn-blackout').addEventListener('click', () => toggleBlackout());
+    if ($('btn-top-blackout')) $('btn-top-blackout').addEventListener('click', () => toggleBlackout());
     $('btn-fade-music').addEventListener('click', fadeOutMusicPanic);
     $('btn-stop-all').addEventListener('click', stopAllPanic);
     $('btn-test-pattern').addEventListener('click', toggleTestPattern);

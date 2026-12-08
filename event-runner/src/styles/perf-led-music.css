@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 6px 10px 8px;
-  background: var(--panel, #19191b);
+  background: var(--panel, #11141A);
   border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
   border-radius: var(--radius-card, 8px);
 }
@@ -45,9 +45,9 @@
 .perf-bpm-badge {
   font-size: 11px;
   font-weight: 600;
-  color: var(--accent-text, #f0ab4c);
-  background: var(--accent-dim, rgba(224, 145, 36, 0.12));
-  border: 1px solid rgba(224, 145, 36, 0.28);
+  color: var(--accent-text, #FBBF24);
+  background: var(--accent-dim, rgba(245, 158, 11, 0.12));
+  border: 1px solid rgba(245, 158, 11, 0.28);
   border-radius: var(--radius-tag, 4px);
   padding: 1px 6px;
 }
@@ -58,7 +58,7 @@
   font-size: 10.5px;
   font-weight: 500;
   color: var(--text-sec, #a1a1a6);
-  background: var(--panel-elev, #232326);
+  background: var(--panel-elev, #181C24);
   border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
   border-radius: var(--radius-tag, 4px);
   cursor: pointer;
@@ -72,9 +72,9 @@
 }
 
 .perf-mini-btn.is-active {
-  background: var(--accent-dim, rgba(224, 145, 36, 0.16));
-  border-color: var(--accent, #e09124);
-  color: var(--accent-text, #f0ab4c);
+  background: var(--accent-dim, rgba(245, 158, 11, 0.16));
+  border-color: var(--accent, #F59E0B);
+  color: var(--accent-text, #FBBF24);
 }
 
 .perf-body {
@@ -147,7 +147,7 @@
   font-size: 11px;
   font-weight: 500;
   color: var(--text, #ededed);
-  background: var(--panel-elev, #232326);
+  background: var(--panel-elev, #181C24);
   border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
   border-radius: var(--radius-ctrl, 6px);
   cursor: pointer;
@@ -176,20 +176,20 @@
 }
 
 .perf-btn.is-active {
-  background: var(--accent-dim, rgba(224, 145, 36, 0.16));
-  border-color: var(--accent, #e09124);
-  color: var(--accent-text, #f0ab4c);
+  background: var(--accent-dim, rgba(245, 158, 11, 0.16));
+  border-color: var(--accent, #F59E0B);
+  color: var(--accent-text, #FBBF24);
 }
 
 .perf-btn.is-active-danger {
-  background: rgba(229, 72, 77, 0.18);
-  border-color: var(--danger, #e5484d);
+  background: rgba(239, 68, 68, 0.18);
+  border-color: var(--danger, #EF4444);
   color: #ff8c90;
 }
 
 .perf-btn.is-active-emerald {
-  background: rgba(76, 195, 138, 0.16);
-  border-color: var(--emerald, #4cc38a);
+  background: rgba(16, 185, 129, 0.16);
+  border-color: var(--emerald, #10B981);
   color: #7ee2b1;
 }
 
@@ -199,20 +199,20 @@
 }
 
 .perf-hotcue-btn.is-marked {
-  background: rgba(224, 145, 36, 0.18);
-  border-color: var(--accent, #e09124);
-  color: var(--accent-text, #f0ab4c);
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent, #F59E0B);
+  color: var(--accent-text, #FBBF24);
 }
 
 .perf-btn-macro {
   background: #1f1f22;
-  border-color: rgba(224, 145, 36, 0.22);
+  border-color: rgba(245, 158, 11, 0.22);
   font-size: 10.5px;
 }
 
 .perf-btn-macro:hover {
-  border-color: var(--accent, #e09124);
-  color: var(--accent-text, #f0ab4c);
+  border-color: var(--accent, #F59E0B);
+  color: var(--accent-text, #FBBF24);
 }
 
 .perf-sliders-2col {
@@ -247,7 +247,7 @@
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-sec, #a1a1a6);
-  background: var(--panel-elev, #232326);
+  background: var(--panel-elev, #181C24);
   border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
   border-radius: 4px;
   cursor: pointer;
@@ -259,15 +259,15 @@
 }
 
 .perf-kill-btn.is-killed {
-  background: rgba(229, 72, 77, 0.22);
-  border-color: var(--danger, #e5484d);
+  background: rgba(239, 68, 68, 0.22);
+  border-color: var(--danger, #EF4444);
   color: #ff8c90;
 }
 
 .perf-led-music-panel input[type="range"] {
   width: 100%;
   margin: 0;
-  accent-color: var(--accent, #e09124);
+  accent-color: var(--accent, #F59E0B);
   cursor: pointer;
 }
 

@@ -135,53 +135,65 @@
           </button>
         </div>
       </nav>
+      <div class="topbar-status-strip">
+        <button id="led-status-pill" class="status-pill is-off" title="Bấm để đóng/mở nhanh màn hình LED">
+          <span class="dot"></span>
+          <span id="led-status-text">LED: Đang mở</span>
+        </button>
+
+        <button id="audio-status-pill" class="status-pill is-ok" title="Bấm để mở tùy chọn thiết bị âm thanh">
+          <span class="dot"></span>
+          <span id="audio-status-text">Loa: Mặc định</span>
+        </button>
+
+        <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / Line-In">
+          <span class="dot"></span>
+          <span id="input-status-text">Mixer: Tắt</span>
+        </button>
+
+        <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display">
+          <span class="dot"></span>
+          <span id="stage-status-text">Stage: Tắt</span>
+        </button>
+
+        <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN và OSC">
+          <span class="dot"></span>
+          <span id="dmx-status-text">DMX: Tắt</span>
+        </button>
+
+        <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để Tap BPM (Phím P)">
+          <span class="dot"></span>
+          <span id="bpm-pill-text">120 BPM</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Chuyển 3 chế độ vận hành -->
-    <div class="mode-segmented" role="tablist" aria-label="Chế độ vận hành">
-      <button id="mode-btn-edit" class="seg-pill active" data-mode="edit" title="Soạn thảo đầy đủ kịch bản và thuộc tính">Biên tập</button>
-      <button id="mode-btn-rehearsal" class="seg-pill" data-mode="rehearsal" title="Chạy thử trên màn xem trước, giảm âm còn 35%, không xuất ra LED">Tập dượt</button>
-      <button id="mode-btn-show" class="seg-pill" data-mode="show" title="Khóa sửa và xóa kịch bản khi chạy chương trình">Chạy show</button>
-  <button id="btn-toggle-led-drawer" class="btn btn-sm btn-primary" title="Mở/đóng ngăn kéo LED">
-    <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19v5"/></svg>
-    <span>LED Drawer</span>
-  </button>
-  <button id="btn-toggle-virtualdj" class="btn btn-sm" title="Bật/tắt và cuộn tới bảng điều khiển LED + VirtualDJ Deck">
-    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
-    <span>VirtualDJ</span>
-  </button>
+    <!-- Trung tâm: Đồng hồ Show Clock + Chuyển 3 chế độ vận hành -->
+    <div class="topbar-center">
+      <span id="clock-display" class="clock-mono" title="Đồng hồ Show Clock">00:00:00</span>
+      <div class="mode-segmented" role="tablist" aria-label="Chế độ vận hành">
+        <button id="mode-btn-edit" class="seg-pill active" data-mode="edit" title="Soạn thảo đầy đủ kịch bản và thuộc tính">Biên tập</button>
+        <button id="mode-btn-rehearsal" class="seg-pill" data-mode="rehearsal" title="Chạy thử trên màn xem trước, giảm âm còn 35%, không xuất ra LED">Tập dượt</button>
+        <button id="mode-btn-show" class="seg-pill" data-mode="show" title="Khóa sửa và xóa kịch bản khi chạy chương trình">Chạy show</button>
+      </div>
     </div>
 
-    <!-- Trạng thái thiết bị, nhịp BPM và đồng hồ -->
+    <!-- Góc phải: Ngăn kéo nhanh + MASTER BLACKOUT + Cài đặt -->
     <div class="topbar-right">
-      <button id="led-status-pill" class="status-pill is-off" title="Bấm để đóng/mở nhanh màn hình LED">
-        <span class="dot"></span>
-        <span id="led-status-text">LED: Đang mở</span>
-      </button>
+      <div class="topbar-tools">
+        <button id="btn-toggle-led-drawer" class="topbar-tool-btn" title="Mở/đóng ngăn kéo LED">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span>LED</span>
+        </button>
+        <button id="btn-toggle-virtualdj" class="topbar-tool-btn" title="Bật/tắt và cuộn tới bảng điều khiển LED + VirtualDJ Deck">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+          <span>VJ</span>
+        </button>
+      </div>
 
-      <button id="audio-status-pill" class="status-pill is-ok" title="Bấm để mở tùy chọn thiết bị âm thanh">
-        <span class="dot"></span>
-        <span id="audio-status-text">Loa: Mặc định</span>
-      </button>
-
-      <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / Line-In">
-        <span class="dot"></span>
-        <span id="input-status-text">Mixer: Tắt</span>
-      </button>
-
-      <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display">
-        <span class="dot"></span>
-        <span id="stage-status-text">Stage: Tắt</span>
-      </button>
-
-      <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN và OSC">
-        <span class="dot"></span>
-        <span id="dmx-status-text">DMX: Tắt</span>
-      </button>
-
-      <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để Tap BPM (Phím P)">
-        <span class="dot"></span>
-        <span id="bpm-pill-text">120 BPM</span>
+      <button id="btn-top-blackout" class="btn-master-blackout" title="MASTER BLACKOUT — Phủ đen màn LED khẩn cấp (Phím B)">
+        <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+        <span>BLACKOUT</span>
       </button>
 
       <button id="btn-gear-settings" class="icon-btn" title="Cài đặt Remote LAN, MIDI và nhật ký">
@@ -190,8 +202,6 @@
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
       </button>
-
-      <span id="clock-display" class="clock-mono">00:00:00</span>
     </div>
   </header>
 
@@ -306,6 +316,7 @@
                 <span class="monitor-sep">·</span>
                 <span id="live-cue-title" class="monitor-title">Chưa phát</span>
                 <span id="live-countdown" class="countdown-mono">00:00:00</span>
+                <button id="btn-toggle-live-preview" class="btn btn-xs" type="button" title="Ẩn/hiện Live Preview để tiết kiệm GPU/VRAM khi chạy show">Ẩn Preview</button>
               </div>
               <div class="monitor-stage" id="live-preview-box">
                 <div class="preview-empty">Màn hình LED đang chờ</div>
@@ -675,7 +686,6 @@
               </div>
             </div>
           </aside>
-        </div>
         </div>
       </div>
     </section>
@@ -1211,7 +1221,7 @@
               <div id="ledsync-custom-colors" class="form-grid-2">
                 <label class="field">
                   <span>Màu A</span>
-                  <input type="color" id="ledsync-color-a" value="#e09124">
+                  <input type="color" id="ledsync-color-a" value="#f5c518">
                 </label>
                 <label class="field">
                   <span>Màu B</span>
@@ -1524,7 +1534,7 @@
               </label>
               <label class="field">
                 <span>Màu nhấn</span>
-                <input type="color" id="ov1-accent" value="#e09124">
+                <input type="color" id="ov1-accent" value="#f5c518">
               </label>
               <label class="field">
                 <span>Tự ẩn (giây, 0 = tắt)</span>
@@ -1736,7 +1746,7 @@
         <div class="form-grid-2">
           <label class="field">
             <span>Màu chủ đạo (Tint)</span>
-            <input type="color" id="vj-clip-color" value="#e09124">
+            <input type="color" id="vj-clip-color" value="#f5c518">
           </label>
           <label class="slider-item">
             <span>Tốc độ phát: <b id="vj-clip-speed-v" class="mono-val">1.0</b>x</span>
