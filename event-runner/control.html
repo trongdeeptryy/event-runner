@@ -135,37 +135,6 @@
           </button>
         </div>
       </nav>
-      <div class="topbar-status-strip">
-        <button id="led-status-pill" class="status-pill is-off" title="Bấm để đóng/mở nhanh màn hình LED">
-          <span class="dot"></span>
-          <span id="led-status-text">LED: Đang mở</span>
-        </button>
-
-        <button id="audio-status-pill" class="status-pill is-ok" title="Bấm để mở tùy chọn thiết bị âm thanh">
-          <span class="dot"></span>
-          <span id="audio-status-text">Loa: Mặc định</span>
-        </button>
-
-        <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / Line-In">
-          <span class="dot"></span>
-          <span id="input-status-text">Mixer: Tắt</span>
-        </button>
-
-        <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display">
-          <span class="dot"></span>
-          <span id="stage-status-text">Stage: Tắt</span>
-        </button>
-
-        <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN và OSC">
-          <span class="dot"></span>
-          <span id="dmx-status-text">DMX: Tắt</span>
-        </button>
-
-        <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để Tap BPM (Phím P)">
-          <span class="dot"></span>
-          <span id="bpm-pill-text">120 BPM</span>
-        </button>
-      </div>
     </div>
 
     <!-- Trung tâm: Đồng hồ Show Clock + Chuyển 3 chế độ vận hành -->
@@ -204,6 +173,43 @@
       </button>
     </div>
   </header>
+
+  <!-- TẦNG 2: DẢI TRẠNG THÁI KẾT NỐI & NHỊP BPM (TELEMETRY BAR) -->
+  <div class="telemetry-bar" aria-label="Trạng thái kết nối hệ thống">
+    <div class="telemetry-group">
+      <button id="led-status-pill" class="status-pill is-off" title="Bấm để đóng/mở nhanh màn hình LED">
+        <span class="dot"></span>
+        <span id="led-status-text">LED: Đang mở</span>
+      </button>
+
+      <button id="audio-status-pill" class="status-pill is-ok" title="Bấm để mở tùy chọn thiết bị âm thanh">
+        <span class="dot"></span>
+        <span id="audio-status-text">Loa: Mặc định</span>
+      </button>
+
+      <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / Line-In">
+        <span class="dot"></span>
+        <span id="input-status-text">Mixer: Tắt</span>
+      </button>
+
+      <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display">
+        <span class="dot"></span>
+        <span id="stage-status-text">Stage: Tắt</span>
+      </button>
+
+      <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN và OSC">
+        <span class="dot"></span>
+        <span id="dmx-status-text">DMX: Tắt</span>
+      </button>
+    </div>
+
+    <div class="telemetry-right">
+      <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để Tap BPM (Phím P)">
+        <span class="dot"></span>
+        <span id="bpm-pill-text">120 BPM</span>
+      </button>
+    </div>
+  </div>
 
   <!-- THANH THÔNG BÁO -->
   <div id="alert-banner" class="alert-banner hidden">

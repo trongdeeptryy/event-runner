@@ -157,16 +157,16 @@ b {
   background: rgba(237, 237, 237, 0.24);
 }
 
-/* ==================== TOP HEADER ==================== */
+/* ==================== TOP HEADER (2-TIER FOH CONSOLE) ==================== */
 .topbar {
-  height: 44px;
-  background: var(--bg-deep);
-  border-bottom: 1px solid var(--border);
+  height: 40px;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  gap: 8px;
+  gap: 10px;
   position: relative;
   z-index: 60;
 }
@@ -174,24 +174,43 @@ b {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   flex: 1 1 0;
 }
 
-.topbar-status-strip {
+.telemetry-bar {
+  height: 30px;
+  background: var(--panel-dark);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 12px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-left: 4px;
-  border-left: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 50;
 }
 
-.topbar-status-strip::-webkit-scrollbar {
+.telemetry-bar::-webkit-scrollbar {
   display: none;
+}
+
+.telemetry-group,
+.telemetry-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.telemetry-bar .status-pill {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
 }
 
 .brand-title {
@@ -910,15 +929,15 @@ input[type="range"]:disabled {
 
 /* ==================== WORKSPACE SHELL (3 DOCKED PANELS + DRAWER) ==================== */
 .fs-main-shell {
-  height: calc(100vh - 44px);
+  height: calc(100vh - 70px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--bg-base);
 }
 
 body.has-banner .fs-main-shell {
-  height: calc(100vh - 76px);
+  height: calc(100vh - 102px);
 }
 
 .workspace-grid {
@@ -1634,36 +1653,33 @@ body.has-banner .fs-main-shell {
 
 /* ==================== COLUMN 2: CENTER STAGE & TRANSPORT ==================== */
 .middle-body {
-  flex: 1;
+  flex: 1 1 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .middle-monitors-section {
-  flex-shrink: 0;
-  padding: 8px 12px;
+  flex: 0 0 auto;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-deep);
+  background: var(--bg-base);
   min-width: 0;
-  overflow: hidden;
 }
 
 .middle-controls-section {
-  flex: 1 1 0;
+  flex: 0 0 auto;
   min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 8px 12px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: var(--bg);
+  background: var(--bg-base);
 }
 
 /* Twin Monitors 16:9 */
@@ -2253,29 +2269,33 @@ body.has-banner .fs-main-shell {
 .inspector-tabs {
   display: flex;
   align-items: stretch;
-  justify-content: space-between;
-  background: var(--bg-deep);
-  border-bottom: 1px solid var(--border);
+  justify-content: flex-start;
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-subtle);
   padding: 0 4px;
   gap: 2px;
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inspector-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab-btn {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   height: 32px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--muted);
-  padding: 0 6px;
+  padding: 0 9px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: color 140ms var(--ease), border-color 140ms var(--ease), background-color 140ms var(--ease);
 }
 
@@ -3619,23 +3639,26 @@ body.has-banner .fs-main-shell {
 
 /* ==================== TRACK LIST NHẠC THỦ CÔNG + ĐỒNG HỒ CHƯƠNG TRÌNH ==================== */
 .tracklist-workspace {
-  flex: 1 1 280px;
-  min-height: 250px;
+  flex: 1 0 auto;
+  min-height: 300px;
+  padding: 0 10px 10px;
   display: grid;
-  grid-template-columns: minmax(0, 1.48fr) minmax(248px, 0.92fr);
+  grid-template-columns: minmax(0, 1.45fr) minmax(248px, 0.95fr);
   gap: 8px;
   min-width: 0;
-  overflow: hidden;
   container-type: inline-size;
 }
 
-@container (max-width: 680px) {
+@container (max-width: 640px) {
   .tracklist-workspace {
     grid-template-columns: minmax(0, 1fr);
-    overflow-y: auto;
+    min-height: auto;
   }
   .tl-left-pane {
-    min-height: 220px;
+    min-height: 240px;
+  }
+  .tl-right-pane {
+    overflow: visible;
   }
 }
 
