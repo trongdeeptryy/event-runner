@@ -34,6 +34,14 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024));
 app.commandLine.appendSwitch('media-cache-size', String(64 * 1024 * 1024));
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
+// Tận dụng cả GPU (tăng tốc render & decode video) lẫn CPU fallback
+app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('enable-accelerated-video-decode');
+app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
+app.commandLine.appendSwitch('enable-oop-rasterization');
 
 const IS_SMOKE = process.env.EVENT_RUNNER_SMOKE === '1';
 
