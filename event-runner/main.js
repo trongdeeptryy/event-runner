@@ -30,6 +30,10 @@ const { resolveMediaPath, toSafeFileUrl } = require('./src/shared/path-utils');
 
 // Cho phép phát nhạc/video tự động không cần cử chỉ người dùng trên từng lần tạo Audio/Video
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Hạn chế RAM cho Chromium cache & V8 heap khi phát nhiều video
+app.commandLine.appendSwitch('disk-cache-size', String(64 * 1024 * 1024));
+app.commandLine.appendSwitch('media-cache-size', String(64 * 1024 * 1024));
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=512');
 
 const IS_SMOKE = process.env.EVENT_RUNNER_SMOKE === '1';
 
@@ -813,67 +817,67 @@ function buildRemoteMobileHtml() {
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>EVENT RUNNER — Điều khiển từ xa</title>
 <style>
-  *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:#0c1017;color:#e4ebf5;display:flex;flex-direction:column;min-height:100vh;padding:12px;gap:10px}
+  *{box-sizing:border-box;font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#141415;color:#ededed;display:flex;flex-direction:column;min-height:100vh;padding:12px;gap:12px}
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  h1{font-size:15px;margin:0;letter-spacing:.5px;color:#00d2ff}
-  .stage-link{font-size:12px;font-weight:700;color:#00d2ff;text-decoration:none;border:1px solid #1e4b63;background:#102230;padding:6px 10px;border-radius:8px}
-  .card{background:#151b24;border:1px solid #283344;border-radius:10px;padding:12px}
-  .label{font-size:11px;color:#8291a8;text-transform:uppercase;letter-spacing:.6px}
-  .val{font-size:16px;font-weight:700;margin-top:3px;word-break:break-word}
-  .live{color:#2ee59d}.next{color:#ffb020}
-  .meta-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#b8c7dc}
-  .note-box{margin-top:8px;padding:8px;border-radius:8px;background:#0e131b;border:1px solid #232d3d;font-size:13px;color:#ffe6a3;white-space:pre-wrap;max-height:72px;overflow:auto}
-  input,button{font-size:15px;border-radius:10px;border:1px solid #2a3446;padding:12px;color:#fff;touch-action:manipulation}
-  input{background:#0b0f16;width:100%;text-align:center;font-size:24px;letter-spacing:8px}
-  button{cursor:pointer;font-weight:700;background:#1e2634}
+  h1{font-size:15px;font-weight:600;margin:0;color:#ededed}
+  .stage-link{font-size:12px;font-weight:500;color:#f0ab4c;text-decoration:none;border:1px solid rgba(224,145,36,.4);background:rgba(224,145,36,.12);padding:6px 10px;border-radius:6px}
+  .card{background:#19191b;border:1px solid rgba(237,237,237,.1);border-radius:10px;padding:12px}
+  .label{font-size:12px;font-weight:500;color:#85858b}
+  .val{font-size:16px;font-weight:600;margin-top:4px;word-break:break-word}
+  .live{color:#4cc38a}.next{color:#f0ab4c}
+  .meta-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:#a1a1a6;font-variant-numeric:tabular-nums}
+  .note-box{margin-top:8px;padding:8px;border-radius:6px;background:#141415;border:1px solid rgba(237,237,237,.08);font-size:13px;color:#ededed;white-space:pre-wrap;max-height:72px;overflow:auto}
+  input,button{font-size:15px;border-radius:8px;border:1px solid rgba(237,237,237,.12);padding:12px;color:#ededed;touch-action:manipulation}
+  input{background:#111113;width:100%;text-align:center;font-size:24px;letter-spacing:8px}
+  button{cursor:pointer;font-weight:500;background:#232326}
   button:active{transform:scale(0.98)}
   .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-  .tab-btn{padding:10px 4px;font-size:12px;background:#151b24;border-color:#263143;color:#93a3ba}
-  .tab-btn.active{background:#0f2a3a;border-color:#00d2ff;color:#00d2ff}
+  .tab-btn{padding:10px 4px;font-size:12px;background:#19191b;border-color:rgba(237,237,237,.08);color:#85858b}
+  .tab-btn.active{background:rgba(224,145,36,.12);border-color:#e09124;color:#ededed}
   .tab-pane{display:flex;flex-direction:column;gap:10px}
-  .btn-go{background:#158450;border-color:#2ee59d;padding:24px;font-size:24px;width:100%}
+  .btn-go{background:#ededed;border-color:#ffffff;color:#0f0f10;font-weight:600;padding:24px;font-size:20px;width:100%}
   .row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .btn-sec{background:#202938}
-  .btn-fade{background:#1b3348;border-color:#00d2ff}
-  .btn-blk{background:#4d3510;border-color:#ffb020}
-  .btn-blk.is-on{background:#b45309;color:#fff}
-  .btn-stp{background:#6b1915;border-color:#ff4d3d;width:100%;padding:16px}
-  .ov-btn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;text-align:left;background:#161d29}
-  .ov-btn.is-on{background:#103846;border-color:#00d2ff}
-  .ov-state{font-size:11px;color:#8291a8}
-  .ov-btn.is-on .ov-state{color:#2ee59d}
-  .btn-flash{background:#3a2d0d;border-color:#fbbf24;padding:18px;font-size:16px}
-  .btn-strobe{background:#4c1528;border-color:#ff3b7f;padding:18px;font-size:16px;touch-action:none;user-select:none}
-  .btn-strobe.holding{background:#be185d;border-color:#fff}
+  .btn-sec{background:#232326}
+  .btn-fade{background:#19191b;border-color:rgba(224,145,36,.45);color:#f0ab4c}
+  .btn-blk{background:#241d12;border-color:rgba(224,145,36,.45);color:#f0ab4c}
+  .btn-blk.is-on{background:#e09124;color:#0f0f10;border-color:#e09124}
+  .btn-stp{background:rgba(229,72,77,.14);border-color:rgba(229,72,77,.45);color:#f3a4a7;width:100%;padding:16px}
+  .ov-btn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;text-align:left;background:#19191b}
+  .ov-btn.is-on{background:rgba(76,195,138,.12);border-color:rgba(76,195,138,.45)}
+  .ov-state{font-size:11px;color:#85858b}
+  .ov-btn.is-on .ov-state{color:#4cc38a}
+  .btn-flash{background:#241d12;border-color:rgba(224,145,36,.45);color:#f0ab4c;padding:18px;font-size:15px}
+  .btn-strobe{background:#261618;border-color:rgba(229,72,77,.45);color:#f3a4a7;padding:18px;font-size:15px;touch-action:none;user-select:none}
+  .btn-strobe.holding{background:#e5484d;border-color:#ededed;color:#ffffff}
   .mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .mode-btn{padding:12px 8px;font-size:13px;background:#161d29}
-  .mode-btn.active{background:#0f2f42;border-color:#00d2ff;color:#00d2ff}
+  .mode-btn{padding:12px 8px;font-size:13px;background:#19191b}
+  .mode-btn.active{background:rgba(224,145,36,.12);border-color:#e09124;color:#ededed}
   .sfx-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .sfx-btn{padding:20px 10px;background:#1b2433;border-color:#34435c;min-height:74px;font-size:15px}
-  .status{font-size:12px;color:#7d8a99;text-align:center}
+  .sfx-btn{padding:20px 10px;background:#19191b;border-color:rgba(237,237,237,.1);min-height:74px;font-size:15px}
+  .status{font-size:12px;color:#85858b;text-align:center}
   .hidden{display:none!important}
 </style>
 </head>
 <body>
   <div class="topbar">
-    <h1>EVENT RUNNER — REMOTE</h1>
+    <h1>Event Runner — Remote</h1>
     <a class="stage-link" href="/stage">Mở /stage</a>
   </div>
 
   <div id="auth-box" class="card">
     <div class="label">Nhập mã PIN 4 số trên máy tính</div>
     <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" style="margin:12px 0">
-    <button id="btn-connect" class="btn-go" style="padding:14px;font-size:17px">KẾT NỐI</button>
-    <div id="auth-err" class="status" style="color:#ff5b5b;margin-top:8px"></div>
+    <button id="btn-connect" class="btn-go" style="padding:14px;font-size:16px">Kết nối</button>
+    <div id="auth-err" class="status" style="color:#e5484d;margin-top:8px"></div>
   </div>
 
   <div id="ctrl-box" class="hidden" style="display:flex;flex-direction:column;gap:10px">
     <div class="card">
-      <div class="label">ĐANG CHẠY (LIVE)</div>
+      <div class="label">Đang chạy</div>
       <div id="live-name" class="val live">Chưa phát</div>
-      <div class="label" style="margin-top:8px">KẾ TIẾP (NEXT)</div>
+      <div class="label" style="margin-top:8px">Kế tiếp</div>
       <div id="next-name" class="val next">Trống</div>
       <div class="meta-row">
         <span>Đồng hồ: <strong id="timer-val">--:--</strong></span>
@@ -890,13 +894,13 @@ function buildRemoteMobileHtml() {
     </div>
 
     <div id="pane-show" class="tab-pane">
-      <button id="btn-go" class="btn-go">GO — CHẠY CUE</button>
+      <button id="btn-go" class="btn-go">Go — Chạy cue</button>
       <div class="row-3">
-        <button id="btn-back" class="btn-sec">← LÙI</button>
-        <button id="btn-fade" class="btn-fade">FADE</button>
-        <button id="btn-blk" class="btn-blk">ĐEN MÀN</button>
+        <button id="btn-back" class="btn-sec">Lùi lại</button>
+        <button id="btn-fade" class="btn-fade">Fade</button>
+        <button id="btn-blk" class="btn-blk">Đen màn</button>
       </div>
-      <button id="btn-stop" class="btn-stp">DỪNG TẤT CẢ</button>
+      <button id="btn-stop" class="btn-stp">Dừng tất cả</button>
     </div>
 
     <div id="pane-overlays" class="tab-pane hidden">
@@ -906,7 +910,7 @@ function buildRemoteMobileHtml() {
           <span class="ov-state" id="ov-st-1">Đang tắt</span>
         </button>
         <button class="ov-btn" data-ov="OV2" id="ov-btn-2">
-          <span>OV2 — Logo Góc</span>
+          <span>OV2 — Logo góc</span>
           <span class="ov-state" id="ov-st-2">Đang tắt</span>
         </button>
         <button class="ov-btn" data-ov="OV3" id="ov-btn-3">
@@ -922,10 +926,10 @@ function buildRemoteMobileHtml() {
 
     <div id="pane-led" class="tab-pane hidden">
       <div class="row-2">
-        <button id="btn-flash-hit" class="btn-flash">⚡ FLASH HIT</button>
-        <button id="btn-strobe-hold" class="btn-strobe">💥 GIỮ CHỚP</button>
+        <button id="btn-flash-hit" class="btn-flash">Flash Hit</button>
+        <button id="btn-strobe-hold" class="btn-strobe">Giữ Strobe</button>
       </div>
-      <button id="btn-tap-bpm" class="btn-sec">🥁 TAP BPM (<span id="bpm-btn-val">120</span>)</button>
+      <button id="btn-tap-bpm" class="btn-sec">Tap BPM (<span id="bpm-btn-val">120</span>)</button>
       <div class="label" style="margin-top:4px">Chế độ chớp LED theo beat</div>
       <div class="mode-grid" id="led-mode-grid">
         <button class="mode-btn" data-mode="off">Tắt chớp</button>
@@ -1024,7 +1028,7 @@ function buildRemoteMobileHtml() {
       }
 
       const blkBtn=document.getElementById('btn-blk');
-      blkBtn.textContent=st.blackout?'BỎ ĐEN MÀN':'ĐEN MÀN';
+      blkBtn.textContent=st.blackout?'Bỏ đen màn':'Đen màn';
       blkBtn.classList.toggle('is-on', Boolean(st.blackout));
 
       const ov=st.overlays||{};
@@ -1033,7 +1037,7 @@ function buildRemoteMobileHtml() {
         const btn=document.getElementById('ov-btn-'+i);
         const lbl=document.getElementById('ov-st-'+i);
         if(btn) btn.classList.toggle('is-on', on);
-        if(lbl) lbl.textContent=on?'Đang BẬT':'Đang tắt';
+        if(lbl) lbl.textContent=on?'Đang bật':'Đang tắt';
       }
 
       const activeMode=String(st.ledMode||'off');
@@ -1120,77 +1124,77 @@ function buildWebStageHtml() {
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>EVENT RUNNER — Web Stage Display</title>
 <style>
-  *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
-  html,body{margin:0;padding:0;width:100%;height:100%;background:#05080f;color:#f3f7ff}
-  body{display:flex;flex-direction:column;padding:14px;gap:12px}
+  *{box-sizing:border-box;font-family:'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif}
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#0f0f10;color:#ededed}
+  body{display:flex;flex-direction:column;padding:16px;gap:12px}
   .hidden{display:none!important}
-  .hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;background:#0d1320;border:2px solid #23314d;border-radius:12px;padding:12px 16px}
-  .lbl{font-size:11px;font-weight:800;letter-spacing:1.2px;color:#8ea0bf;text-transform:uppercase}
-  .mono{font-family:'Cascadia Mono','Consolas',monospace;font-variant-numeric:tabular-nums;font-weight:900}
+  .hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;background:#161618;border:1px solid rgba(237,237,237,.1);border-radius:12px;padding:12px 16px}
+  .lbl{font-size:12px;font-weight:500;color:#85858b}
+  .mono{font-family:'Cascadia Mono','Consolas',monospace;font-variant-numeric:tabular-nums;font-weight:500}
   .clock{font-size:clamp(24px,5vw,56px)}
-  .timer{font-size:clamp(26px,5.4vw,60px);color:#00d2ff;text-align:right}
-  .timer.urgent{color:#ff3b3b}
+  .timer{font-size:clamp(26px,5.2vw,60px);color:#f0ab4c;text-align:right}
+  .timer.urgent{color:#e5484d}
   .mid-hdr{display:flex;flex-direction:column;align-items:center;gap:6px}
-  .badge{font-size:11px;font-weight:800;color:#00d2ff;background:rgba(0,210,255,.12);border:1px solid rgba(0,210,255,.35);padding:4px 10px;border-radius:999px}
-  .blk-badge{font-size:12px;font-weight:900;background:#ff3b3b;color:#fff;padding:4px 10px;border-radius:6px}
-  .msg-banner{background:linear-gradient(90deg,#ffb020,#ff8c00);color:#0b0f17;border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px}
-  .msg-tag{background:#0b0f17;color:#ffb020;font-size:11px;font-weight:900;padding:4px 8px;border-radius:6px;flex-shrink:0}
-  .msg-text{font-size:clamp(18px,3vw,34px);font-weight:900;word-break:break-word}
+  .badge{font-size:12px;font-weight:500;color:#a1a1a6;background:#19191b;border:1px solid rgba(237,237,237,.1);padding:4px 10px;border-radius:6px}
+  .blk-badge{font-size:12px;font-weight:600;background:#e5484d;color:#fff;padding:4px 10px;border-radius:6px}
+  .msg-banner{background:#e09124;color:#0f0f10;border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:12px}
+  .msg-tag{background:#0f0f10;color:#f0ab4c;font-size:12px;font-weight:600;padding:4px 10px;border-radius:6px;flex-shrink:0}
+  .msg-text{font-size:clamp(18px,3vw,34px);font-weight:600;word-break:break-word}
   .main{flex:1;min-height:0;display:grid;grid-template-columns:2fr 1fr;gap:12px}
   @media(max-width:720px){.main{grid-template-columns:1fr}}
-  .panel{background:#0d1320;border:2px solid #23314d;border-radius:12px;padding:14px 18px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-  .panel-live{border-left:6px solid #2ee59d}
-  .panel-next{border-left:6px solid #ffb020;background:#111a2b}
-  .pill-live{color:#2ee59d;font-size:12px;font-weight:900;letter-spacing:1px}
-  .pill-next{color:#ffb020;font-size:12px;font-weight:900;letter-spacing:1px}
-  .live-title{margin:8px 0 0;font-size:clamp(22px,3.6vw,48px);font-weight:900;line-height:1.15;word-break:break-word}
-  .note-sep{margin-top:12px;padding-top:8px;border-top:1px solid #23314d;font-size:11px;font-weight:800;color:#8ea0bf;letter-spacing:1px}
-  .note{margin-top:8px;flex:1;overflow:auto;font-size:clamp(18px,2.5vw,34px);font-weight:700;line-height:1.35;color:#fff6c9;white-space:pre-wrap;word-break:break-word}
-  .note.empty{color:#4f5f7a;font-style:italic;font-weight:500}
-  .next-title{margin:8px 0 0;font-size:clamp(18px,2.6vw,36px);font-weight:800;color:#ffe3a8;word-break:break-word}
-  .ftr{display:flex;align-items:center;justify-content:space-between;background:#0d1320;border:2px solid #23314d;border-radius:12px;padding:10px 16px;font-size:14px}
-  .bpm{color:#00d2ff;font-size:18px;font-weight:900}
-  .conn{color:#8ea0bf;font-size:12px}
-  .back-link{color:#00d2ff;text-decoration:none;font-size:12px;font-weight:700}
+  .panel{background:#161618;border:1px solid rgba(237,237,237,.1);border-radius:12px;padding:16px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .panel-live{border-left:4px solid #4cc38a}
+  .panel-next{border-left:4px solid #e09124;background:#19191b}
+  .pill-live{color:#4cc38a;font-size:12px;font-weight:500}
+  .pill-next{color:#f0ab4c;font-size:12px;font-weight:500}
+  .live-title{margin:8px 0 0;font-size:clamp(22px,3.6vw,48px);font-weight:600;line-height:1.15;word-break:break-word}
+  .note-sep{margin-top:12px;padding-top:8px;border-top:1px solid rgba(237,237,237,.08);font-size:12px;font-weight:500;color:#85858b}
+  .note{margin-top:8px;flex:1;overflow:auto;font-size:clamp(18px,2.5vw,34px);font-weight:500;line-height:1.35;color:#ededed;white-space:pre-wrap;word-break:break-word}
+  .note.empty{color:#85858b;font-weight:400}
+  .next-title{margin:8px 0 0;font-size:clamp(18px,2.6vw,36px);font-weight:600;color:#ededed;word-break:break-word}
+  .ftr{display:flex;align-items:center;justify-content:space-between;background:#161618;border:1px solid rgba(237,237,237,.1);border-radius:12px;padding:12px 16px;font-size:14px}
+  .bpm{color:#ededed;font-size:18px;font-weight:500}
+  .conn{color:#85858b;font-size:12px}
+  .back-link{color:#f0ab4c;text-decoration:none;font-size:12px;font-weight:500}
 </style>
 </head>
 <body>
   <header class="hdr">
     <div>
-      <div class="lbl">GIỜ HỆ THỐNG</div>
+      <div class="lbl">Giờ hệ thống</div>
       <div id="wall-clock" class="mono clock">--:--:--</div>
     </div>
     <div class="mid-hdr">
-      <div class="badge">WEB STAGE</div>
-      <div id="blk-badge" class="blk-badge hidden">ĐANG ĐEN MÀN</div>
+      <div class="badge">Web Stage</div>
+      <div id="blk-badge" class="blk-badge hidden">Đang đen màn</div>
     </div>
     <div>
-      <div class="lbl" style="text-align:right">ĐỒNG HỒ SỰ KIỆN</div>
+      <div class="lbl" style="text-align:right">Đồng hồ sự kiện</div>
       <div id="timer-text" class="mono timer">--:--</div>
     </div>
   </header>
 
   <section id="msg-banner" class="msg-banner hidden">
-    <div class="msg-tag">TIN NHẮN SÂN KHẤU</div>
+    <div class="msg-tag">Tin nhắn điều hành</div>
     <div id="msg-text" class="msg-text"></div>
   </section>
 
   <main class="main">
     <section class="panel panel-live">
-      <div class="pill-live">ĐANG CHẠY (LIVE)</div>
+      <div class="pill-live">Đang chạy</div>
       <h1 id="live-name" class="live-title">Chưa phát</h1>
-      <div class="note-sep">GHI CHÚ DIỄN GIẢ / KỸ THUẬT</div>
-      <div id="stage-note" class="note empty">Chưa có ghi chú cho Cue hiện tại</div>
+      <div class="note-sep">Ghi chú diễn giả và kỹ thuật</div>
+      <div id="stage-note" class="note empty">Chưa có ghi chú cho cue hiện tại</div>
     </section>
     <aside class="panel panel-next">
-      <div class="pill-next">KẾ TIẾP (NEXT)</div>
+      <div class="pill-next">Kế tiếp</div>
       <h2 id="next-name" class="next-title">Trống</h2>
     </aside>
   </main>
 
   <footer class="ftr">
-    <div>NHỊP BEAT: <span id="bpm-val" class="mono bpm">120 BPM</span></div>
-    <div id="conn-st" class="conn">Đang kết nối...</div>
+    <div>Nhịp beat: <span id="bpm-val" class="mono bpm">120 BPM</span></div>
+    <div id="conn-st" class="conn">Đang kết nối</div>
     <a class="back-link" href="/">Remote</a>
   </footer>
 
@@ -1817,11 +1821,20 @@ function registerIpcHandlers() {
     }
   });
 
+  const ALL_VIDEO_EXTS = [
+    'mp4', 'webm', 'm4v', 'mov', 'avi', 'mkv', 'wmv', 'flv',
+    'ts', 'mts', 'm2ts', 'vob', 'ogv', '3gp', '3g2', 'mpg',
+    'mpeg', 'f4v', 'asf', 'rm', 'rmvb', 'divx', 'hevc', 'h265',
+    'mxf', 'dv', 'm2v', 'wtv'
+  ];
+  const ALL_IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'];
+  const ALL_AUDIO_EXTS = ['mp3', 'wav', 'ogg', 'aac', 'm4a', 'flac', 'opus'];
+
   ipcMain.handle('media:pickVisual', async () => {
     const res = await dialog.showOpenDialog(controlWindow, {
       title: 'Chọn ảnh hoặc video cho màn LED',
       filters: [
-        { name: 'Ảnh & Video', extensions: ['mp4', 'webm', 'm4v', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'mov', 'mkv', 'avi'] },
+        { name: 'Ảnh & Video', extensions: [...ALL_VIDEO_EXTS, ...ALL_IMAGE_EXTS] },
         { name: 'Tất cả tệp', extensions: ['*'] }
       ],
       properties: ['openFile']
@@ -1835,15 +1848,111 @@ function registerIpcHandlers() {
       filters: [
         {
           name: 'Tất cả Media (Ảnh, Video, Nhạc)',
-          extensions: ['mp4', 'webm', 'm4v', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'mp3', 'wav', 'ogg', 'aac', 'm4a', 'flac', 'opus', 'mov', 'mkv', 'avi']
+          extensions: [...ALL_VIDEO_EXTS, ...ALL_IMAGE_EXTS, ...ALL_AUDIO_EXTS]
         },
-        { name: 'Ảnh & Video LED', extensions: ['mp4', 'webm', 'm4v', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'mov', 'mkv', 'avi'] },
-        { name: 'Nhạc & Âm thanh', extensions: ['mp3', 'wav', 'ogg', 'aac', 'm4a', 'flac', 'opus'] },
+        { name: 'Ảnh & Video LED', extensions: [...ALL_VIDEO_EXTS, ...ALL_IMAGE_EXTS] },
+        { name: 'Nhạc & Âm thanh', extensions: ALL_AUDIO_EXTS },
         { name: 'Tất cả tệp', extensions: ['*'] }
       ],
       properties: ['openFile', 'multiSelections']
     });
     return res.canceled ? [] : res.filePaths;
+  });
+
+  const pendingTranscodes = new Map();
+  let transcodeQueueTail = Promise.resolve();
+  let ffmpegBinPath = null;
+  function getFfmpegPath() {
+    if (ffmpegBinPath !== null) return ffmpegBinPath;
+    try {
+      const p = require('ffmpeg-static');
+      ffmpegBinPath = p ? p.replace('app.asar', 'app.asar.unpacked') : '';
+    } catch (_) {
+      ffmpegBinPath = '';
+    }
+    return ffmpegBinPath;
+  }
+
+  async function transcodeVideoToMp4(inputPath, projectFilePath) {
+    const resolved = resolveMediaPath(inputPath, projectFilePath);
+    if (!resolved || !fs.existsSync(resolved)) {
+      return { ok: false, error: 'Không tìm thấy file video nguồn.' };
+    }
+    const ffmpeg = getFfmpegPath();
+    if (!ffmpeg || !fs.existsSync(ffmpeg)) {
+      return { ok: false, error: 'Không tìm thấy ffmpeg để chuyển mã video.' };
+    }
+
+    const stat = fs.statSync(resolved);
+    const crypto = require('crypto');
+    const hash = crypto
+      .createHash('sha1')
+      .update(`${resolved}|${stat.mtimeMs}|${stat.size}`)
+      .digest('hex');
+
+    const cacheDir = path.join(app.getPath('userData'), 'video-cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const outPath = path.join(cacheDir, `${hash}.mp4`);
+
+    if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+      return { ok: true, path: outPath, cached: true };
+    }
+
+    if (pendingTranscodes.has(hash)) {
+      return pendingTranscodes.get(hash);
+    }
+
+    const runJob = () => new Promise((resolve) => {
+      if (fs.existsSync(outPath) && fs.statSync(outPath).size > 0) {
+        resolve({ ok: true, path: outPath, cached: true });
+        return;
+      }
+      const tmpPath = path.join(cacheDir, `${hash}.tmp.mp4`);
+      const { execFile } = require('child_process');
+      const args = [
+        '-y',
+        '-threads', '2',
+        '-i', resolved,
+        '-map', '0:v:0',
+        '-map', '0:a:0?',
+        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '20',
+        '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-movflags', '+faststart',
+        tmpPath
+      ];
+      execFile(ffmpeg, args, { windowsHide: true, maxBuffer: 1024 * 1024 * 16 }, (err) => {
+        if (err) {
+          try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (_) {}
+          resolve({ ok: false, error: err.message || 'Lỗi chuyển mã video.' });
+          return;
+        }
+        try {
+          fs.renameSync(tmpPath, outPath);
+          resolve({ ok: true, path: outPath, cached: false });
+        } catch (renameErr) {
+          resolve({ ok: false, error: renameErr.message || 'Không thể lưu file video đã chuyển mã.' });
+        }
+      });
+    });
+
+    const job = transcodeQueueTail.then(runJob, runJob).finally(() => {
+      pendingTranscodes.delete(hash);
+    });
+    transcodeQueueTail = job.catch(() => {});
+
+    pendingTranscodes.set(hash, job);
+    return job;
+  }
+
+  ipcMain.handle('media:transcodeVideo', async (_event, payload) => {
+    const filePath = payload && payload.filePath ? payload.filePath : '';
+    const projectFilePath = payload && payload.projectFilePath ? payload.projectFilePath : '';
+    return transcodeVideoToMp4(filePath, projectFilePath);
   });
 
   // Kiểm tra file media còn tồn tại không (Mục 7.1)

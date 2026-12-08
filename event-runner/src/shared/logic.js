@@ -225,8 +225,17 @@
   /** Danh sách đuôi file hợp lệ và đuôi dễ lỗi codec trên Chromium/Electron */
   const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.ogg', '.aac', '.m4a', '.flac', '.opus'];
   const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.svg'];
-  const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.m4v'];
-  const RISKY_VIDEO_EXTENSIONS = ['.mov', '.avi', '.mkv', '.wmv', '.flv', '.hevc', '.h265', '.ts', '.mts'];
+  const VIDEO_EXTENSIONS = [
+    '.mp4', '.webm', '.m4v', '.mov', '.avi', '.mkv', '.wmv', '.flv',
+    '.ts', '.mts', '.m2ts', '.vob', '.ogv', '.3gp', '.3g2', '.mpg',
+    '.mpeg', '.f4v', '.asf', '.rm', '.rmvb', '.divx', '.hevc', '.h265',
+    '.mxf', '.dv', '.m2v', '.wtv'
+  ];
+  const RISKY_VIDEO_EXTENSIONS = [
+    '.mov', '.avi', '.mkv', '.wmv', '.flv', '.hevc', '.h265', '.ts', '.mts',
+    '.m2ts', '.vob', '.mpg', '.mpeg', '.3gp', '.3g2', '.f4v', '.asf', '.rm',
+    '.rmvb', '.divx', '.mxf', '.dv', '.m2v', '.wtv'
+  ];
 
   /**
    * Giới hạn giá trị trong khoảng [min, max]

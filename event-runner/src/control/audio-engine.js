@@ -97,6 +97,29 @@
       this.sfxVol = 90;
       this.rehearsalMode = false;
 
+      // Trạng thái điều khiển nhạc nhanh (VirtualDJ-style)
+      this.playbackRate = 1.0;
+      this.pitchBendDelta = 0;
+      this.keyLock = true;
+      this.cuePointSec = null;
+      this.hotCues = [null, null, null, null];
+      this.loopEnabled = false;
+      this.loopStartSec = 0;
+      this.loopEndSec = 0;
+      this.loopTimer = null;
+      this.eqLowNode = null;
+      this.eqMidNode = null;
+      this.eqHighNode = null;
+      this.eqGains = { low: 0, mid: 0, high: 0 };
+      this.eqKills = { low: false, mid: false, high: false };
+      this.djFilterNode = null;
+      this.djFilterValue = 0; // -100 (LPF) .. 0 (Bypass) .. +100 (HPF)
+      this.echoDelayNode = null;
+      this.echoFeedbackNode = null;
+      this.echoWetGain = null;
+      this.djEchoValue = 0; // 0 .. 100
+      this.crossFader = 0.5; // 0 = Music only, 0.5 = Balanced, 1 = SFX only
+
       this.activeDeck = null;
       this.fadingDecks = new Set();
       this.backgroundDecks = new Set();
@@ -105,7 +128,7 @@
       this.preloadedTrackListAudio = null;
 
       this.waveformCache = new Map();
-      this.MAX_WAVEFORM_CACHE = 20;
+      this.MAX_WAVEFORM_CACHE = 10;
 
       // Callbacks
       this.onAudioError = null;
@@ -219,6 +242,35 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this.ctx = new AudioCtx();
 
       this.musicBus = this.ctx.createGain();
+      this.eqLowNode = this.ctx.createBiquadFilter();
+      this.eqLowNode.type = 'lowshelf';
+      this.eqLowNode.frequency.value = 250;
+      this.eqLowNode.gain.value = 0;
+
+      this.eqMidNode = this.ctx.createBiquadFilter();
+      this.eqMidNode.type = 'peaking';
+      this.eqMidNode.frequency.value = 1000;
+      this.eqMidNode.Q.value = 1.0;
+      this.eqMidNode.gain.value = 0;
+
+      this.eqHighNode = this.ctx.createBiquadFilter();
+      this.eqHighNode.type = 'highshelf';
+      this.eqHighNode.frequency.value = 3500;
+      this.eqHighNode.gain.value = 0;
+
+      this.djFilterNode = this.ctx.createBiquadFilter();
+      this.djFilterNode.type = 'allpass';
+      this.djFilterNode.frequency.value = 1000;
+      this.djFilterNode.Q.value = 0.7;
+
+      // Nhánh Echo FX đồng bộ BPM (song song dry + wet)
+      this.echoDelayNode = this.ctx.createDelay(2.0);
+      this.echoDelayNode.delayTime.value = 0.375;
+      this.echoFeedbackNode = this.ctx.createGain();
+      this.echoFeedbackNode.gain.value = 0;
+      this.echoWetGain = this.ctx.createGain();
+      this.echoWetGain.gain.value = 0;
+
       this.masterGain = this.ctx.createGain();
       this.sfxMasterGain = this.ctx.createGain();
 
@@ -231,7 +283,18 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this.analyser.fftSize = 2048;
       this.analyser.smoothingTimeConstant = 0.3;
 
-      this.musicBus.connect(this.masterGain);
+      this.musicBus.connect(this.eqLowNode);
+      this.eqLowNode.connect(this.eqMidNode);
+      this.eqMidNode.connect(this.eqHighNode);
+      this.eqHighNode.connect(this.djFilterNode);
+      this.djFilterNode.connect(this.masterGain);
+
+      this.djFilterNode.connect(this.echoDelayNode);
+      this.echoDelayNode.connect(this.echoFeedbackNode);
+      this.echoFeedbackNode.connect(this.echoDelayNode);
+      this.echoDelayNode.connect(this.echoWetGain);
+      this.echoWetGain.connect(this.masterGain);
+
       this.masterGain.connect(this.delayNode);
       this.delayNode.connect(this.analyser);
       this.analyser.connect(this.ctx.destination);
@@ -733,9 +796,11 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     _applyMasterGains() {
       if (!this.ctx) return;
       const rehearsalFactor = this.rehearsalMode ? 0.35 : 1.0;
+      const crossMusic = this.crossFader <= 0.5 ? 1 : logic.clamp((1 - this.crossFader) * 2, 0, 1);
+      const crossSfx = this.crossFader >= 0.5 ? 1 : logic.clamp(this.crossFader * 2, 0, 1);
       const now = this.ctx.currentTime;
-      const mVal = logic.clamp(this.masterVol / 100, 0, 1) * rehearsalFactor;
-      const sVal = logic.clamp(this.sfxVol / 100, 0, 1) * rehearsalFactor;
+      const mVal = logic.clamp(this.masterVol / 100, 0, 1) * rehearsalFactor * crossMusic;
+      const sVal = logic.clamp(this.sfxVol / 100, 0, 1) * rehearsalFactor * crossSfx;
 
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(mVal, now);
@@ -901,6 +966,9 @@ registerProcessor('bass-onset', BassOnsetProcessor);
 
     /** Dừng khẩn cấp toàn bộ nhạc (Nút Esc - 0.3s), bao gồm cả Cue, Track List & SFX */
     stopAll(fadeSec = 0.3) {
+      this.setLoopEnabled(false);
+      this.cuePointSec = null;
+      this.hotCues = [null, null, null, null];
       if (this.activeDeck) {
         this._fadeOutDeck(this.activeDeck, fadeSec);
       }
@@ -1037,6 +1105,11 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         endCheckTimer: null,
         endedHandled: false
       };
+
+      this.setLoopEnabled(false);
+      this.cuePointSec = null;
+      this.hotCues = [null, null, null, null];
+      this._applyPlaybackRateToDeck(audioEl);
 
       this.activeDeck = deck;
 
@@ -1245,6 +1318,262 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const a = this.activeDeck.audio;
       if (!a || !Number.isFinite(a.duration)) return;
       a.currentTime = logic.clamp(seconds, 0, Math.max(0, a.duration - 0.05));
+    }
+
+    /** Áp dụng tốc độ phát (Pitch + Pitch Bend + Key Lock) lên deck */
+    _applyPlaybackRateToDeck(audioEl) {
+      if (!audioEl) return;
+      const eff = logic.clamp(this.playbackRate + this.pitchBendDelta, 0.5, 1.5);
+      try {
+        audioEl.playbackRate = eff;
+        if ('preservesPitch' in audioEl) {
+          audioEl.preservesPitch = Boolean(this.keyLock);
+        }
+      } catch (_) {}
+    }
+
+    /** Chỉnh tốc độ phát nhạc (Pitch / Tempo VirtualDJ-style: 0.5x – 1.5x) */
+    setPlaybackRate(rate) {
+      const next = logic.clamp(Number(rate) || 1.0, 0.5, 1.5);
+      this.playbackRate = next;
+      if (this.activeDeck && this.activeDeck.audio) {
+        this._applyPlaybackRateToDeck(this.activeDeck.audio);
+      }
+      return next;
+    }
+
+    getPlaybackRate() {
+      return this.playbackRate;
+    }
+
+    /** Đẩy nhẹ tốc độ tạm thời giống chạm mâm xoay Jog Wheel (- / +) */
+    setPitchBend(delta) {
+      this.pitchBendDelta = logic.clamp(Number(delta) || 0, -0.15, 0.15);
+      if (this.activeDeck && this.activeDeck.audio) {
+        this._applyPlaybackRateToDeck(this.activeDeck.audio);
+      }
+    }
+
+    /** Bật/tắt Key Lock (Master Tempo — giữ tông khi đổi tốc độ) */
+    setKeyLock(enabled) {
+      this.keyLock = Boolean(enabled);
+      if (this.activeDeck && this.activeDeck.audio) {
+        this._applyPlaybackRateToDeck(this.activeDeck.audio);
+      }
+      return this.keyLock;
+    }
+
+    getKeyLock() {
+      return this.keyLock;
+    }
+
+    /** Tạm dừng / Phát tiếp bài nhạc đang chạy như nút Play/Pause VirtualDJ */
+    togglePlayPause() {
+      if (!this.activeDeck || !this.activeDeck.audio) return false;
+      const a = this.activeDeck.audio;
+      if (a.paused) {
+        a.play().catch(() => {});
+        return true;
+      }
+      a.pause();
+      return false;
+    }
+
+    /** Cập nhật 3-Band EQ (Low / Mid / High, -24dB..+12dB) và Kill switch */
+    _applyEqBand(band) {
+      if (!this.ctx) return;
+      const node = band === 'low' ? this.eqLowNode : (band === 'mid' ? this.eqMidNode : this.eqHighNode);
+      if (!node) return;
+      const db = this.eqKills[band] ? -36 : logic.clamp(this.eqGains[band] || 0, -24, 12);
+      node.gain.setTargetAtTime(db, this.ctx.currentTime, 0.015);
+    }
+
+    setEqBand(band, db) {
+      if (!['low', 'mid', 'high'].includes(band)) return 0;
+      this.eqGains[band] = logic.clamp(Number(db) || 0, -24, 12);
+      this._applyEqBand(band);
+      return this.eqGains[band];
+    }
+
+    toggleEqKill(band) {
+      if (!['low', 'mid', 'high'].includes(band)) return false;
+      this.eqKills[band] = !this.eqKills[band];
+      this._applyEqBand(band);
+      return this.eqKills[band];
+    }
+
+    getEqState() {
+      return {
+        gains: { ...this.eqGains },
+        kills: { ...this.eqKills }
+      };
+    }
+
+    /** Echo FX đồng bộ BPM (0 = tắt, 1..100 = độ dày Echo theo 3/4 nhịp) */
+    setDjEcho(amount0to100, bpm = 120) {
+      const v = logic.clamp(Number(amount0to100) || 0, 0, 100);
+      this.djEchoValue = v;
+      if (!this.ctx || !this.echoDelayNode || !this.echoFeedbackNode || !this.echoWetGain) return v;
+      const now = this.ctx.currentTime;
+      const safeBpm = logic.clamp(Number(bpm) || 120, 40, 240);
+      const delaySec = logic.clamp((60 / safeBpm) * 0.75, 0.08, 1.9);
+      const norm = v / 100;
+      this.echoDelayNode.delayTime.setTargetAtTime(delaySec, now, 0.02);
+      this.echoFeedbackNode.gain.setTargetAtTime(norm > 0.02 ? 0.15 + norm * 0.55 : 0, now, 0.02);
+      this.echoWetGain.gain.setTargetAtTime(norm > 0.02 ? norm * 0.75 : 0, now, 0.02);
+      return v;
+    }
+
+    getDjEcho() {
+      return this.djEchoValue;
+    }
+
+    /** 4 Hot Cues (HC1..HC4): bấm lần đầu để ghi mốc, bấm tiếp để nhảy tức thì */
+    triggerHotCue(slotIndex, forceMark = false) {
+      const idx = Math.floor(Number(slotIndex));
+      if (idx < 0 || idx >= this.hotCues.length) return null;
+      if (!this.activeDeck || !this.activeDeck.audio) return null;
+      const a = this.activeDeck.audio;
+      if (forceMark || this.hotCues[idx] === null) {
+        this.hotCues[idx] = Math.max(0, a.currentTime || 0);
+        return { action: 'marked', index: idx, timeSec: this.hotCues[idx] };
+      }
+      this.seekActive(this.hotCues[idx]);
+      if (a.paused) a.play().catch(() => {});
+      return { action: 'jumped', index: idx, timeSec: this.hotCues[idx] };
+    }
+
+    clearHotCue(slotIndex) {
+      const idx = Math.floor(Number(slotIndex));
+      if (idx < 0 || idx >= this.hotCues.length) return;
+      this.hotCues[idx] = null;
+    }
+
+    getHotCues() {
+      return this.hotCues.slice();
+    }
+
+    /** Bộ lọc DJ Color Filter (-100 = Low-Pass, 0 = Bypass, +100 = High-Pass) */
+    setDjFilter(valNeg100ToPos100) {
+      const v = logic.clamp(Number(valNeg100ToPos100) || 0, -100, 100);
+      this.djFilterValue = v;
+      if (!this.ctx || !this.djFilterNode) return v;
+      const now = this.ctx.currentTime;
+      if (Math.abs(v) <= 2) {
+        this.djFilterNode.type = 'allpass';
+        this.djFilterNode.frequency.setTargetAtTime(1000, now, 0.02);
+        this.djFilterNode.Q.setTargetAtTime(0.7, now, 0.02);
+      } else if (v < 0) {
+        // Low-pass sweep từ 18000Hz xuống 200Hz theo thang log
+        const norm = Math.abs(v) / 100;
+        const freq = 18000 * Math.pow(200 / 18000, norm);
+        this.djFilterNode.type = 'lowpass';
+        this.djFilterNode.frequency.setTargetAtTime(freq, now, 0.02);
+        this.djFilterNode.Q.setTargetAtTime(1.2 + norm * 3.0, now, 0.02);
+      } else {
+        // High-pass sweep từ 40Hz lên 5500Hz theo thang log
+        const norm = v / 100;
+        const freq = 40 * Math.pow(5500 / 40, norm);
+        this.djFilterNode.type = 'highpass';
+        this.djFilterNode.frequency.setTargetAtTime(freq, now, 0.02);
+        this.djFilterNode.Q.setTargetAtTime(1.2 + norm * 3.0, now, 0.02);
+      }
+      return v;
+    }
+
+    getDjFilter() {
+      return this.djFilterValue;
+    }
+
+    /** Cross-fader giữa Nhạc nền (0) và SFX (1), giữ cân bằng 100% ở giữa (0.5) */
+    setCrossFader(norm0to1) {
+      this.crossFader = logic.clamp(Number(norm0to1), 0, 1);
+      this._applyMasterGains();
+      return this.crossFader;
+    }
+
+    getCrossFader() {
+      return this.crossFader;
+    }
+
+    /** Đánh dấu hoặc nhảy về điểm Cue trên track đang phát */
+    setCuePoint(forceMark = false) {
+      if (!this.activeDeck || !this.activeDeck.audio) return null;
+      const a = this.activeDeck.audio;
+      if (forceMark || this.cuePointSec === null) {
+        this.cuePointSec = Math.max(0, a.currentTime || 0);
+        return { action: 'marked', timeSec: this.cuePointSec };
+      }
+      this.seekActive(this.cuePointSec);
+      return { action: 'jumped', timeSec: this.cuePointSec };
+    }
+
+    clearCuePoint() {
+      this.cuePointSec = null;
+    }
+
+    getCuePoint() {
+      return this.cuePointSec;
+    }
+
+    /** Bật/tắt vòng lặp DJ tại vị trí hiện tại (mặc định 4 beat hoặc 2 giây) */
+    setLoopEnabled(enabled, lengthSec = 2.0) {
+      if (this.loopTimer) {
+        clearInterval(this.loopTimer);
+        this.loopTimer = null;
+      }
+      if (!enabled || !this.activeDeck || !this.activeDeck.audio) {
+        this.loopEnabled = false;
+        this.loopStartSec = 0;
+        this.loopEndSec = 0;
+        return false;
+      }
+      const a = this.activeDeck.audio;
+      const len = logic.clamp(Number(lengthSec) || 2.0, 0.25, 32);
+      const start = Math.max(0, a.currentTime || 0);
+      const maxEnd = Number.isFinite(a.duration) && a.duration > 0 ? Math.max(start + 0.25, a.duration - 0.05) : start + len;
+      this.loopStartSec = start;
+      this.loopEndSec = Math.min(start + len, maxEnd);
+      this.loopEnabled = true;
+
+      const deckRef = this.activeDeck;
+      this.loopTimer = setInterval(() => {
+        if (!this.loopEnabled || this.activeDeck !== deckRef || !deckRef.audio || deckRef.audio.paused) {
+          if (this.activeDeck !== deckRef) this.setLoopEnabled(false);
+          return;
+        }
+        if (deckRef.audio.currentTime >= this.loopEndSec) {
+          try {
+            deckRef.audio.currentTime = this.loopStartSec;
+          } catch (_) {}
+        }
+      }, 35);
+      return true;
+    }
+
+    toggleLoop(lengthSec = 2.0) {
+      return this.setLoopEnabled(!this.loopEnabled, lengthSec);
+    }
+
+    getLoopState() {
+      return {
+        enabled: this.loopEnabled,
+        startSec: this.loopStartSec,
+        endSec: this.loopEndSec
+      };
+    }
+
+    /** Cắt nhạc tức thì (micro-fade 50ms tránh tiếng bụp) */
+    cutMusic() {
+      this.setLoopEnabled(false);
+      if (!this.activeDeck) return;
+      this._fadeOutDeck(this.activeDeck, 0.05);
+    }
+
+    /** Alias tắt dần theo ms cho bộ điều khiển nhanh */
+    fadeOut(durationMs = 2000) {
+      const sec = Math.max(0.05, (Number(durationMs) || 2000) / 1000);
+      this.fadeOutCurrent(sec);
     }
 
     getCurrentTrackInfo() {

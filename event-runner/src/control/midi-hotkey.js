@@ -22,7 +22,9 @@
     'KeyS',
     'KeyP',
     'KeyK',
-    'KeyC'
+    'KeyC',
+    'KeyY',
+    'KeyL'
   ]);
 
   const MIDI_ACTION_KEYS = [
@@ -342,6 +344,20 @@
           ev.preventDefault();
           if (!ev.repeat) {
             this.handlers.onQuickCut && this.handlers.onQuickCut();
+          }
+          return;
+        }
+        if (ev.code === 'KeyY') {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            this.handlers.onSyncBeat && this.handlers.onSyncBeat();
+          }
+          return;
+        }
+        if (ev.code === 'KeyL') {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            this.handlers.onToggleLoop && this.handlers.onToggleLoop();
           }
         }
       });

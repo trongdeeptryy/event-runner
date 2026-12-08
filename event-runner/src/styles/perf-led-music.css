@@ -1,0 +1,288 @@
+/* perf-led-music.css — Bảng điều khiển nhanh LED + VirtualDJ (Graphite FOH Console) */
+
+.perf-led-music-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 8px;
+  background: var(--panel, #19191b);
+  border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
+  border-radius: var(--radius-card, 8px);
+}
+
+.perf-led-music-panel.is-collapsed .perf-body {
+  display: none;
+}
+
+.perf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.perf-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.perf-header-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.perf-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-sec, #a1a1a6);
+}
+
+.perf-bpm-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text, #f0ab4c);
+  background: var(--accent-dim, rgba(224, 145, 36, 0.12));
+  border: 1px solid rgba(224, 145, 36, 0.28);
+  border-radius: var(--radius-tag, 4px);
+  padding: 1px 6px;
+}
+
+.perf-mini-btn,
+.perf-collapse-btn {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-sec, #a1a1a6);
+  background: var(--panel-elev, #232326);
+  border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
+  border-radius: var(--radius-tag, 4px);
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.perf-mini-btn:hover,
+.perf-collapse-btn:hover {
+  color: var(--text, #ededed);
+  background: #2c2c30;
+}
+
+.perf-mini-btn.is-active {
+  background: var(--accent-dim, rgba(224, 145, 36, 0.16));
+  border-color: var(--accent, #e09124);
+  color: var(--accent-text, #f0ab4c);
+}
+
+.perf-body {
+  display: grid;
+  grid-template-columns: 1.05fr 1.6fr 0.85fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.perf-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--panel-dark, #161618);
+  border: 1px solid var(--border-subtle, rgba(237, 237, 237, 0.06));
+  border-radius: var(--radius-ctrl, 6px);
+}
+
+.perf-col-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.perf-col-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted, #85858b);
+}
+
+.perf-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.perf-deck-top-row {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1fr 56px;
+  gap: 4px;
+}
+
+.perf-hotcue-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.perf-loop-select {
+  height: 26px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--text, #ededed);
+  background: var(--input-bg, #111113);
+  border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
+  border-radius: var(--radius-ctrl, 6px);
+  cursor: pointer;
+}
+
+.perf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text, #ededed);
+  background: var(--panel-elev, #232326);
+  border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
+  border-radius: var(--radius-ctrl, 6px);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.perf-btn:hover {
+  background: #2c2c30;
+  border-color: var(--border-strong, rgba(237, 237, 237, 0.16));
+}
+
+.perf-btn:active {
+  background: #343439;
+}
+
+.perf-btn kbd {
+  font-size: 9.5px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-sec, #a1a1a6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.perf-btn.is-active {
+  background: var(--accent-dim, rgba(224, 145, 36, 0.16));
+  border-color: var(--accent, #e09124);
+  color: var(--accent-text, #f0ab4c);
+}
+
+.perf-btn.is-active-danger {
+  background: rgba(229, 72, 77, 0.18);
+  border-color: var(--danger, #e5484d);
+  color: #ff8c90;
+}
+
+.perf-btn.is-active-emerald {
+  background: rgba(76, 195, 138, 0.16);
+  border-color: var(--emerald, #4cc38a);
+  color: #7ee2b1;
+}
+
+.perf-hotcue-btn {
+  font-size: 10.5px;
+  padding: 3px 4px;
+}
+
+.perf-hotcue-btn.is-marked {
+  background: rgba(224, 145, 36, 0.18);
+  border-color: var(--accent, #e09124);
+  color: var(--accent-text, #f0ab4c);
+}
+
+.perf-btn-macro {
+  background: #1f1f22;
+  border-color: rgba(224, 145, 36, 0.22);
+  font-size: 10.5px;
+}
+
+.perf-btn-macro:hover {
+  border-color: var(--accent, #e09124);
+  color: var(--accent-text, #f0ab4c);
+}
+
+.perf-sliders-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+
+.perf-slider-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 34px;
+  align-items: center;
+  gap: 5px;
+}
+
+.perf-slider-label {
+  font-size: 10.5px;
+  color: var(--text-sec, #a1a1a6);
+}
+
+.perf-eq-row {
+  display: grid;
+  grid-template-columns: 24px 1fr 34px;
+  align-items: center;
+  gap: 5px;
+}
+
+.perf-kill-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-sec, #a1a1a6);
+  background: var(--panel-elev, #232326);
+  border: 1px solid var(--border, rgba(237, 237, 237, 0.1));
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.perf-kill-btn:hover {
+  color: var(--text, #ededed);
+  border-color: var(--border-strong, rgba(237, 237, 237, 0.16));
+}
+
+.perf-kill-btn.is-killed {
+  background: rgba(229, 72, 77, 0.22);
+  border-color: var(--danger, #e5484d);
+  color: #ff8c90;
+}
+
+.perf-led-music-panel input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent, #e09124);
+  cursor: pointer;
+}
+
+.perf-val {
+  font-size: 10.5px;
+  color: var(--text-sec, #a1a1a6);
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 1240px) {
+  .perf-body {
+    grid-template-columns: 1fr 1.35fr;
+  }
+  .perf-eq {
+    grid-column: 1 / -1;
+  }
+}

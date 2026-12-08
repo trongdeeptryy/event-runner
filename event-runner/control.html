@@ -3,55 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; media-src 'self' file: data: blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';">
-  <title>EVENT RUNNER v3.0 PRO — Bảng điều khiển sự kiện</title>
-  <link rel="stylesheet" href="src/styles/control.css">
+  <title>Event Runner — Bảng điều khiển sự kiện</title>
+  <link rel="stylesheet" href="src/styles/control.css"><link rel="stylesheet" href="src/styles/perf-led-music.css">
 </head>
 <body>
-  <!-- THANH HEADER MỎNG TRÊN CÙNG -->
+  <!-- THANH TIÊU ĐỀ VÀ ĐIỀU HƯỚNG CHÍNH -->
   <header class="topbar">
-    <!-- Trái: Tiêu đề + Menu dự án -->
     <div class="topbar-left">
       <span class="brand-title">
-        <svg class="brand-mark" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-          <rect x="2" y="3" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>
-          <path d="M8.2 6.1L12.6 8.3L8.2 10.5Z" fill="#f0008c"/>
-          <path d="M5 16.2H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <svg class="brand-mark ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="12" rx="2"/>
+          <path d="M10 8.5l4 2-4 2z"/>
+          <path d="M7 20h10"/>
         </svg>
-        <span>EVENT RUNNER <small>v3.0</small></span>
+        <span class="brand-name">Event Runner</span>
       </span>
+
       <nav class="top-menu" aria-label="Menu chính">
         <div class="menu-item">
           <button class="menu-trigger" data-menu="menu-file">
-            <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M2 2.5A1.5 1.5 0 0 1 3.5 1h4.586a1.5 1.5 0 0 1 1.06.44l3.415 3.414A1.5 1.5 0 0 1 13 5.914V13.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 2 13.5v-11Z"/></svg>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 3v5h5"/>
+            </svg>
             <span>Tệp</span>
           </button>
           <div id="menu-file" class="menu-dropdown hidden">
-            <button id="btn-open-proj" class="menu-action"><span>Mở dự án...</span><kbd>Ctrl+O</kbd></button>
+            <button id="btn-open-proj" class="menu-action"><span>Mở dự án</span><kbd>Ctrl+O</kbd></button>
             <button id="btn-save-proj" class="menu-action"><span>Lưu dự án</span><kbd>Ctrl+S</kbd></button>
-            <button id="btn-save-as-proj" class="menu-action"><span>Lưu thành tệp mới...</span><kbd>Ctrl+Shift+S</kbd></button>
+            <button id="btn-save-as-proj" class="menu-action"><span>Lưu thành tệp mới</span><kbd>Ctrl+Shift+S</kbd></button>
             <div class="menu-sep"></div>
-            <button id="btn-add-batch" class="menu-action edit-lockable"><span>＋ Nhập nhiều Ảnh / Video / Nhạc...</span></button>
-            <button id="btn-collect-proj" class="menu-action"><span>Gói dự án (Collect files)...</span></button>
+            <button id="btn-add-batch" class="menu-action edit-lockable"><span>Nhập nhiều ảnh, video, nhạc</span></button>
+            <button id="btn-collect-proj" class="menu-action"><span>Gói tệp dự án</span></button>
           </div>
         </div>
 
         <div class="menu-item">
           <button class="menu-trigger" data-menu="menu-edit">
-            <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Z"/></svg>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M12 20h9"/>
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+            </svg>
             <span>Chỉnh sửa</span>
           </button>
           <div id="menu-edit" class="menu-dropdown hidden">
             <button id="btn-menu-undo" class="menu-action edit-lockable"><span>Hoàn tác</span><kbd>Ctrl+Z</kbd></button>
             <button id="btn-menu-redo" class="menu-action edit-lockable"><span>Làm lại</span><kbd>Ctrl+Y</kbd></button>
             <div class="menu-sep"></div>
-            <button id="btn-move-up" class="menu-action edit-lockable"><span>Đưa Cue lên trên</span><kbd>↑</kbd></button>
-            <button id="btn-move-down" class="menu-action edit-lockable"><span>Đưa Cue xuống dưới</span><kbd>↓</kbd></button>
+            <button id="btn-move-up" class="menu-action edit-lockable"><span>Đưa cue lên trên</span><kbd>↑</kbd></button>
+            <button id="btn-move-down" class="menu-action edit-lockable"><span>Đưa cue xuống dưới</span><kbd>↓</kbd></button>
           </div>
         </div>
 
         <div class="menu-item">
           <button class="menu-trigger" data-menu="menu-options">
-            <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M1.5 3.25a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H2.25a.75.75 0 0 1-.75-.75Zm0 4.75a.75.75 0 0 1 .75-.75h11.5a.75.75 0 0 1 0 1.5H2.25A.75.75 0 0 1 1.5 8Zm.75 4a.75.75 0 0 0 0 1.5h11.5a.75.75 0 0 0 0-1.5H2.25Z"/></svg>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16"/>
+              <circle cx="8" cy="6" r="2"/>
+              <circle cx="16" cy="12" r="2"/>
+              <circle cx="10" cy="18" r="2"/>
+            </svg>
             <span>Tùy chọn</span>
           </button>
           <div id="menu-options" class="menu-dropdown menu-panel-wide hidden">
@@ -71,63 +82,77 @@
             </div>
             <div class="menu-sep"></div>
             <div class="popover-field">
-              <span class="lbl-muted">Thiết bị phát âm thanh (Loa / Soundcard)</span>
+              <span class="lbl-muted">Thiết bị phát âm thanh</span>
               <select id="audio-device-select" class="ctrl-select"></select>
             </div>
             <div class="menu-sep"></div>
             <div class="popover-field">
               <label class="switch-row">
-                <span class="switch-label-strong">Ngõ vào từ Mixer / DJ (Line-In)</span>
+                <span class="switch-label-strong">Ngõ vào từ Mixer / Line-In</span>
                 <span class="switch-ui">
                   <input type="checkbox" id="ext-input-enable">
                   <span class="switch-slider"></span>
                 </span>
               </label>
               <div id="group-ext-options" class="section-lock-body">
-                <select id="audio-input-select" class="ctrl-select" title="Chọn đường Line-In / USB Soundcard từ bàn Mixer"></select>
+                <select id="audio-input-select" class="ctrl-select" title="Chọn đường Line-In hoặc USB Soundcard từ bàn Mixer"></select>
                 <div class="mixer-ext-meter-row">
                   <span class="lbl-muted">Khuếch đại (<b id="ext-input-gain-v">100</b>%)</span>
                   <input type="range" id="ext-input-gain" min="20" max="400" step="5" value="100">
                   <div class="vu-meter" id="ext-opt-vu-meter"></div>
                 </div>
-                <span class="lbl-muted" style="font-size:10.5px">Chỉ thu phân tích nhịp — không phát lặp ra loa (chống hú).</span>
+                <span class="lbl-muted">Chỉ phân tích nhịp, không phát lặp ra loa để tránh hú</span>
               </div>
             </div>
             <div class="menu-sep"></div>
-            <button id="btn-open-mapping-modal" class="menu-action"><span>Cắt khung &amp; Keystone LED (Output Mapping)...</span></button>
-            <button id="btn-open-stage-modal" class="menu-action"><span>Cửa sổ Stage Display (FreeShow)...</span></button>
-            <button id="btn-open-dmx-modal" class="menu-action"><span>Mạng DMX Art-Net/sACN &amp; OSC...</span></button>
+            <button id="btn-open-mapping-modal" class="menu-action"><span>Cắt khung và Keystone LED</span></button>
+            <button id="btn-open-stage-modal" class="menu-action"><span>Cửa sổ Stage Display</span></button>
+            <button id="btn-open-dmx-modal" class="menu-action"><span>Mạng DMX Art-Net / sACN và OSC</span></button>
           </div>
         </div>
 
         <div class="menu-item">
           <button class="menu-trigger" data-menu="menu-event">
-            <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M9.504.43a1.516 1.516 0 0 1 2.437 1.713L10.415 5.5h2.123c1.57 0 2.346 1.909 1.22 3.004l-7.34 7.142a1.249 1.249 0 0 1-.871.354h-.302a1.25 1.25 0 0 1-1.157-1.723L5.633 10.5H3.462c-1.57 0-2.346-1.909-1.22-3.004L9.503.429Z"/></svg>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M13 2L4 14h7l-1 8 9-12h-7z"/>
+            </svg>
             <span>Sự kiện</span>
           </button>
           <div id="menu-event" class="menu-dropdown hidden">
-            <button id="btn-preflight" class="menu-action"><span>Kiểm tra trước giờ G (Pre-flight)</span></button>
-            <button id="btn-tools-modal" class="menu-action"><span>Remote LAN, MIDI &amp; Nhật ký Show...</span></button>
+            <button id="btn-preflight" class="menu-action"><span>Kiểm tra trước giờ chạy</span></button>
+            <button id="btn-tools-modal" class="menu-action"><span>Remote LAN, MIDI và nhật ký</span></button>
           </div>
         </div>
 
         <div class="menu-item">
           <button id="btn-help-modal" class="menu-trigger">
-            <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 10.75a.875.875 0 1 1 0 1.75.875.875 0 0 1 0-1.75ZM8.09 3.5c1.61 0 2.66.92 2.66 2.24 0 .93-.47 1.56-1.32 2.07-.65.39-.83.66-.83 1.19v.25H7.25v-.34c0-.88.34-1.41 1.15-1.9.6-.36.85-.71.85-1.27 0-.62-.47-1.04-1.22-1.04-.74 0-1.25.43-1.31 1.12H5.34C5.43 4.44 6.49 3.5 8.09 3.5Z"/></svg>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/>
+              <path d="M12 17h.01"/>
+            </svg>
             <span>Trợ giúp</span>
           </button>
         </div>
       </nav>
     </div>
 
-    <!-- Giữa: Segmented Control 3 chế độ -->
+    <!-- Chuyển 3 chế độ vận hành -->
     <div class="mode-segmented" role="tablist" aria-label="Chế độ vận hành">
-      <button id="mode-btn-edit" class="seg-pill active" data-mode="edit" title="Soạn thảo đầy đủ kịch bản và thuộc tính">BIÊN TẬP</button>
-      <button id="mode-btn-rehearsal" class="seg-pill" data-mode="rehearsal" title="Chạy thử trên màn xem trước, giảm âm còn 35%, không xuất ra LED">TẬP DƯỢT</button>
-      <button id="mode-btn-show" class="seg-pill" data-mode="show" title="Khóa sửa/xóa kịch bản an toàn khi chạy chương trình thật">CHẾ ĐỘ SHOW</button>
+      <button id="mode-btn-edit" class="seg-pill active" data-mode="edit" title="Soạn thảo đầy đủ kịch bản và thuộc tính">Biên tập</button>
+      <button id="mode-btn-rehearsal" class="seg-pill" data-mode="rehearsal" title="Chạy thử trên màn xem trước, giảm âm còn 35%, không xuất ra LED">Tập dượt</button>
+      <button id="mode-btn-show" class="seg-pill" data-mode="show" title="Khóa sửa và xóa kịch bản khi chạy chương trình">Chạy show</button>
+  <button id="btn-toggle-led-drawer" class="btn btn-sm btn-primary" title="Mở/đóng ngăn kéo LED">
+    <svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19v5"/></svg>
+    <span>LED Drawer</span>
+  </button>
+  <button id="btn-toggle-virtualdj" class="btn btn-sm" title="Bật/tắt và cuộn tới bảng điều khiển LED + VirtualDJ Deck">
+    <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+    <span>VirtualDJ</span>
+  </button>
     </div>
 
-    <!-- Phải: Trạng thái LED, Loa, Mixer, Stage, DMX, BPM & Đồng hồ số -->
+    <!-- Trạng thái thiết bị, nhịp BPM và đồng hồ -->
     <div class="topbar-right">
       <button id="led-status-pill" class="status-pill is-off" title="Bấm để đóng/mở nhanh màn hình LED">
         <span class="dot"></span>
@@ -139,106 +164,135 @@
         <span id="audio-status-text">Loa: Mặc định</span>
       </button>
 
-      <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / DJ (bấm để cấu hình Line-In)">
+      <button id="input-status-pill" class="status-pill is-idle" title="Tín hiệu vào từ bàn Mixer / Line-In">
         <span class="dot"></span>
         <span id="input-status-text">Mixer: Tắt</span>
       </button>
 
-      <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display (FreeShow)">
+      <button id="stage-status-pill" class="status-pill is-idle" title="Bấm để đóng/mở nhanh cửa sổ Stage Display">
         <span class="dot"></span>
         <span id="stage-status-text">Stage: Tắt</span>
       </button>
 
-      <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN & OSC">
+      <button id="dmx-status-pill" class="status-pill is-idle" title="Bấm để mở cài đặt DMX Art-Net / sACN và OSC">
         <span class="dot"></span>
         <span id="dmx-status-text">DMX: Tắt</span>
       </button>
 
-      <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để TAP BPM (Phím P)">
+      <button id="bpm-pill" class="status-pill is-bpm" title="Nhịp Master BPM — Bấm liên tiếp để Tap BPM (Phím P)">
         <span class="dot"></span>
         <span id="bpm-pill-text">120 BPM</span>
       </button>
 
-      <button id="btn-gear-settings" class="icon-btn" title="Cài đặt Remote LAN, MIDI & Nhật ký">
-        <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0Zm4.358-6.43a1.2 1.2 0 0 0-1.716 0l-.584.602a1.2 1.2 0 0 1-1.158.31l-.813-.206a1.2 1.2 0 0 0-1.488.859l-.228.807a1.2 1.2 0 0 1-.846.846l-.807.228a1.2 1.2 0 0 0-.859 1.488l.206.813a1.2 1.2 0 0 1-.31 1.158l-.602.584a1.2 1.2 0 0 0 0 1.716l.602.584a1.2 1.2 0 0 1 .31 1.158l-.206.813a1.2 1.2 0 0 0 .859 1.488l.807.228a1.2 1.2 0 0 1 .846.846l.228.807a1.2 1.2 0 0 0 1.488.859l.813-.206a1.2 1.2 0 0 1 1.158.31l.584.602a1.2 1.2 0 0 0 1.716 0l.584-.602a1.2 1.2 0 0 1 1.158-.31l.813.206a1.2 1.2 0 0 0 1.488-.859l.228-.807a1.2 1.2 0 0 1 .846-.846l.807-.228a1.2 1.2 0 0 0 .859-1.488l-.206-.813a1.2 1.2 0 0 1 .31-1.158l.602-.584a1.2 1.2 0 0 0 0-1.716l-.602-.584a1.2 1.2 0 0 1-.31-1.158l.206-.813a1.2 1.2 0 0 0-.859-1.488l-.807-.228a1.2 1.2 0 0 1-.846-.846l-.228-.807a1.2 1.2 0 0 0-1.488-.859l-.813.206a1.2 1.2 0 0 1-1.158-.31l-.584-.602Z"/></svg>
+      <button id="btn-gear-settings" class="icon-btn" title="Cài đặt Remote LAN, MIDI và nhật ký">
+        <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
       </button>
 
       <span id="clock-display" class="clock-mono">00:00:00</span>
     </div>
   </header>
 
-  <!-- THANH THÔNG BÁO NHANH -->
+  <!-- THANH THÔNG BÁO -->
   <div id="alert-banner" class="alert-banner hidden">
     <span id="alert-banner-text"></span>
     <button id="alert-banner-close" class="btn-link">Đóng</button>
   </div>
 
-  <!-- KHUNG LÀM VIỆC CHÍNH KIỂU FREESHOW (3 CỘT CO GIÃN + NGĂN KÉO DƯỚI ĐÁY) -->
+  <!-- KHUNG LÀM VIỆC CHÍNH 3 CỘT + NGĂN KÉO DƯỚI ĐÁY -->
   <div class="fs-main-shell">
   <main class="workspace-grid">
-    <!-- ==================== CỘT 1 (TRÁI): KỊCH BẢN SHOW (LIST / SLIDE GRID) ==================== -->
+    <!-- ==================== CỘT 1: KỊCH BẢN SHOW ==================== -->
     <section id="cue-panel" class="col-panel col-left">
       <div class="col-header">
-        <span class="col-title">Kịch bản Show</span>
+        <span class="col-title">Kịch bản</span>
         <div class="col-header-right">
           <span class="col-meta"><span id="project-name-label">Autosave</span> · <span id="cue-count-label">0</span></span>
           <div class="cue-view-toggle" role="group" aria-label="Kiểu hiển thị Cue">
-            <button type="button" id="btn-cue-view-list" class="cue-view-btn active" title="Xem dạng danh sách gọn (List)">☰</button>
-            <button type="button" id="btn-cue-view-grid" class="cue-view-btn" title="Xem dạng lưới Slide 16:9 kiểu FreeShow (Grid)">⊞</button>
+            <button type="button" id="btn-cue-view-list" class="cue-view-btn" title="Xem dạng danh sách">
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+              </svg>
+            </button>
+            <button type="button" id="btn-cue-view-grid" class="cue-view-btn active" title="Xem dạng lưới Video 16:9 (FreeShow)">
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+              </svg>
+            </button>
+            <button type="button" id="btn-cue-wide-grid" class="cue-view-btn" title="Mở rộng lưới Video (kiểu FreeShow hiển thị nhiều video cùng lúc)">
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+              </svg>
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- DANH SÁCH CUE -->
       <div id="left-pane-cues" class="left-pane active">
         <div class="cue-search-bar">
-          <svg class="cue-search-ico" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85Zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/></svg>
-          <input type="text" id="cue-search-input" placeholder="Tìm nhanh Cue... (Ctrl+F)">
+          <svg class="cue-search-ico ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input type="text" id="cue-search-input" placeholder="Tìm cue (Ctrl+F)">
           <button type="button" id="btn-cue-search-clear" class="cue-search-clear hidden" title="Xóa bộ lọc">×</button>
         </div>
         <div class="cue-toolbar">
           <button id="btn-add-cue" class="btn-add-cue edit-lockable" title="Tạo 1 Cue trống mới">
-            <span>＋ Thêm Cue</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Thêm cue</span>
           </button>
-          <button id="btn-import-files" class="btn-import-cue edit-lockable" title="Nhập nhanh 1 hoặc nhiều file Ảnh, Video, Nhạc thành Cue">
-            <span>Nhập file</span>
+          <button id="btn-import-files" class="btn-import-cue edit-lockable" title="Nhập nhanh file ảnh, video, nhạc thành Cue">
+            <span>Nhập tệp</span>
           </button>
           <div class="cue-icon-tools">
             <button id="btn-undo" class="icon-tool-btn edit-lockable" title="Hoàn tác (Ctrl+Z)">
-              <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M4.854 2.646a.5.5 0 0 1 0 .708L2.707 5.5H9.5a4.5 4.5 0 1 1 0 9H6a.5.5 0 0 1 0-1h3.5a3.5 3.5 0 1 0 0-7H2.707l2.147 2.146a.5.5 0 1 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 0 1 .708 0Z"/></svg>
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
             </button>
             <button id="btn-redo" class="icon-tool-btn edit-lockable" title="Làm lại (Ctrl+Y)">
-              <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M11.146 2.646a.5.5 0 0 0 0 .708L13.293 5.5H6.5a4.5 4.5 0 1 0 0 9H10a.5.5 0 0 0 0-1H6.5a3.5 3.5 0 1 1 0-7h6.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 0 0-.708 0Z"/></svg>
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
             </button>
             <button id="btn-dup-cue" class="icon-tool-btn edit-lockable" title="Nhân đôi Cue đang chọn">
-              <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M4 2a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V2Zm2-1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H6ZM2 5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1h1v1a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1v1H2Z"/></svg>
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
             </button>
             <button id="btn-del-cue" class="icon-tool-btn is-danger edit-lockable" title="Xóa Cue đang chọn">
-              <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M6.5 1h3a.5.5 0 0 1 .5.5v1H6v-1a.5.5 0 0 1 .5-.5ZM11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3A1.5 1.5 0 0 0 5 1.5v1H1.5a.5.5 0 0 0 0 1h.538l.853 10.66A2 2 0 0 0 4.885 16h6.23a2 2 0 0 0 1.994-1.84l.853-10.66h.538a.5.5 0 0 0 0-1H11Zm1.958 1-.846 10.58a1 1 0 0 1-.997.92h-6.23a1 1 0 0 1-.997-.92L3.042 3.5h9.916Z"/></svg>
+              <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
             </button>
           </div>
         </div>
-        <div id="cue-list" class="cue-list" role="listbox" aria-label="Danh sách Cue"></div>
+        <div id="cue-grid-bar" class="cue-grid-bar">
+          <div class="cue-grid-zoom-wrap" title="Thu nhỏ để hiện nhiều video hơn trên 1 hàng (kiểu FreeShow)">
+            <span class="cue-grid-lbl">Cỡ ô</span>
+            <input type="range" id="cue-grid-zoom" min="92" max="200" step="4" value="122">
+          </div>
+          <button type="button" id="btn-cue-oneclick" class="cue-oneclick-btn" title="Bật để bấm 1 lần vào video là phát thẳng lên LED (kiểu FreeShow)">1-Click phát</button>
+        </div>
+        <div id="cue-list" class="cue-list is-grid-view" role="listbox" aria-label="Danh sách Cue"></div>
       </div>
     </section>
 
     <div class="fs-col-resizer" data-resize="left" title="Kéo để chỉnh độ rộng cột trái"></div>
 
-    <!-- ==================== CỘT 2 (GIỮA): SÂN KHẤU & ĐIỀU KHIỂN TRỰC TIẾP ==================== -->
+    <!-- ==================== CỘT 2: ĐIỀU KHIỂN VÀ PHÁT ==================== -->
     <section class="col-panel col-middle">
       <div class="col-header">
-        <span class="col-title">ĐIỀU KHIỂN &amp; PHÁT</span>
+        <span class="col-title">Bàn điều khiển</span>
         <span id="auto-follow-badge" class="col-meta"></span>
       </div>
 
       <div class="middle-body">
-        <!-- Khu 1: 2 Màn hình xem trước 16:9 song song (cố định trên cùng, không bị đẩy lệch) -->
+        <!-- Khu 1: 2 Màn hình xem trước 16:9 song song -->
         <div class="middle-monitors-section">
           <div class="monitors-grid">
             <div class="monitor-card monitor-next">
               <div class="monitor-head">
-                <span class="badge badge-next">KẾ TIẾP (NEXT)</span>
-                <span class="monitor-sep">—</span>
+                <span class="badge badge-next"><span class="tally-dot"></span>Kế tiếp</span>
+                <span class="monitor-sep">·</span>
                 <span id="next-cue-title" class="monitor-title">Chưa chọn</span>
               </div>
               <div class="monitor-stage" id="next-preview-box">
@@ -248,8 +302,8 @@
 
             <div class="monitor-card monitor-live">
               <div class="monitor-head">
-                <span class="badge badge-live">ĐANG CHẠY (LIVE)</span>
-                <span class="monitor-sep">—</span>
+                <span class="badge badge-live"><span class="tally-dot"></span>Đang chạy</span>
+                <span class="monitor-sep">·</span>
                 <span id="live-cue-title" class="monitor-title">Chưa phát</span>
                 <span id="live-countdown" class="countdown-mono">00:00:00</span>
               </div>
@@ -260,95 +314,203 @@
           </div>
         </div>
 
-        <!-- Khu 2: Các điều khiển và thuộc tính bên dưới (thẻ div cuộn riêng biệt) -->
+        <!-- Khu 2: Các điều khiển phát, T-Bar và Âm thanh -->
         <div class="middle-controls-section">
-          <!-- Hàng 2: VMIX SWITCHER STRIP (T-Bar + Cut/Fade/Wipe/FTB + OV1..4) -->
-        <div id="vmix-switcher-strip" class="vmix-switcher-strip">
-          <div class="tbar-group" title="Thanh gạt chuyển cảnh thủ công T-Bar (0 → 100%)">
-            <span class="switcher-lbl">T-BAR</span>
-            <input type="range" id="tbar-slider" class="tbar-slider" min="0" max="100" value="0">
-            <span id="tbar-pct" class="mono-val tbar-pct">0%</span>
-          </div>
-          <div class="switcher-btn-group">
-            <button id="btn-sw-cut" class="btn btn-sm btn-sw" title="Chuyển cảnh tức thì (Phím C)">CUT</button>
-            <button id="btn-sw-fade" class="btn btn-sm btn-sw" title="Mờ chéo sang Cue kế tiếp">FADE</button>
-            <button id="btn-sw-wipe" class="btn btn-sm btn-sw" title="Gạt cảnh Wipe sang Cue kế tiếp">WIPE</button>
-            <button id="btn-sw-ftb" class="btn btn-sm btn-sw-ftb" title="Fade To Black / Đen màn LED">FTB</button>
-          </div>
-          <div class="switcher-ov-group">
-            <button id="btn-sw-ov1" class="btn btn-sm btn-ov" data-ov="1" title="Bật/tắt Lower Third (Alt+1)">OV1</button>
-            <button id="btn-sw-ov2" class="btn btn-sm btn-ov" data-ov="2" title="Bật/tắt Logo góc (Alt+2)">OV2</button>
-            <button id="btn-sw-ov3" class="btn btn-sm btn-ov" data-ov="3" title="Bật/tắt Đồng hồ (Alt+3)">OV3</button>
-            <button id="btn-sw-ov4" class="btn btn-sm btn-ov" data-ov="4" title="Bật/tắt Chữ chạy (Alt+4)">OV4</button>
-          </div>
-        </div>
-
-        <!-- Hàng 3: Nút GO khổng lồ bên trái + Cột 4 nút chức năng bên phải -->
-        <div class="transport-deck">
-          <button id="btn-go" class="btn-go">
-            <span class="go-main">GO</span>
-            <span class="go-sub" id="go-next-hint">Phím Space — Chưa có Cue</span>
-          </button>
-
-          <div class="utility-stack">
-            <button id="btn-blackout" class="btn-util" title="Phủ đen màn LED 0.4s, nhạc vẫn chạy (Phím B)">
-              <span>ĐEN MÀN</span><kbd>[B]</kbd>
-            </button>
-            <button id="btn-fade-music" class="btn-util" title="Tắt dần nhạc và tiếng video trong 2 giây (Phím F)">
-              <span>TẮT NHẠC</span><kbd>[F]</kbd>
-            </button>
-            <button id="btn-test-pattern" class="btn-util" title="Bật/tắt màn thử SMPTE trên LED (Phím T)">
-              <span>MÀN THỬ</span><kbd>[T]</kbd>
-            </button>
-            <button id="btn-stop-all" class="btn-util btn-util-stop" title="Dừng tất cả nhạc và hình ngay (Phím Esc)">
-              <span>DỪNG TẤT CẢ</span><kbd>[Esc]</kbd>
-            </button>
-          </div>
-        </div>
-
-        <!-- Hàng 5: Media Waveform & Thanh trượt âm lượng + 3-Band EQ Meters -->
-        <div class="media-console">
-          <div class="track-header-row">
-            <div class="track-title-wrap">
-              <span class="music-dot">♪</span>
-              <span id="track-name" class="track-name">Chưa phát nhạc</span>
+          <!-- Thanh chuyển cảnh T-Bar + Cut/Fade/Wipe/FTB + OV1..4 -->
+          <div id="vmix-switcher-strip" class="vmix-switcher-strip">
+            <div class="tbar-group" title="Thanh gạt chuyển cảnh thủ công T-Bar (0 → 100%)">
+              <span class="switcher-lbl">T-Bar</span>
+              <input type="range" id="tbar-slider" class="tbar-slider" min="0" max="100" value="0">
+              <span id="tbar-pct" class="mono-val tbar-pct">0%</span>
             </div>
-            <div class="track-metrics">
-              <div class="band-meters-mini" title="Mức năng lượng 3 dải tần Bass / Mid / High">
-                <span class="band-chip">B<span class="band-track"><i id="band-meter-bass" class="band-fill band-bass"></i></span></span>
-                <span class="band-chip">M<span class="band-track"><i id="band-meter-mid" class="band-fill band-mid"></i></span></span>
-                <span class="band-chip">H<span class="band-track"><i id="band-meter-high" class="band-fill band-high"></i></span></span>
+            <div class="switcher-btn-group">
+              <button id="btn-sw-cut" class="btn btn-sm btn-sw" title="Chuyển cảnh tức thì (Phím C)">Cut</button>
+              <button id="btn-sw-fade" class="btn btn-sm btn-sw" title="Mờ chéo sang Cue kế tiếp">Fade</button>
+              <button id="btn-sw-wipe" class="btn btn-sm btn-sw" title="Gạt cảnh Wipe sang Cue kế tiếp">Wipe</button>
+              <button id="btn-sw-ftb" class="btn btn-sm btn-sw-ftb" title="Đen màn LED (FTB)">FTB</button>
+            </div>
+            <div class="switcher-ov-group">
+              <button id="btn-sw-ov1" class="btn btn-sm btn-ov" data-ov="1" title="Bật/tắt Lower Third (Alt+1)">OV1</button>
+              <button id="btn-sw-ov2" class="btn btn-sm btn-ov" data-ov="2" title="Bật/tắt Logo góc (Alt+2)">OV2</button>
+              <button id="btn-sw-ov3" class="btn btn-sm btn-ov" data-ov="3" title="Bật/tắt Đồng hồ (Alt+3)">OV3</button>
+              <button id="btn-sw-ov4" class="btn btn-sm btn-ov" data-ov="4" title="Bật/tắt Chữ chạy (Alt+4)">OV4</button>
+            </div>
+          </div>
+
+          <!-- Nút GO + 4 nút chức năng -->
+          <div class="transport-deck">
+            <button id="btn-go" class="btn-go">
+              <span class="go-main">Go</span>
+              <span class="go-sub" id="go-next-hint">Space — Chưa chọn cue</span>
+            </button>
+
+            <div class="utility-stack">
+              <button id="btn-blackout" class="btn-util" title="Phủ đen màn LED 0.4s, nhạc vẫn chạy (Phím B)">
+                <span>Đen màn</span><kbd>B</kbd>
+              </button>
+              <button id="btn-fade-music" class="btn-util" title="Tắt dần nhạc và tiếng video trong 2 giây (Phím F)">
+                <span>Tắt nhạc</span><kbd>F</kbd>
+              </button>
+              <button id="btn-test-pattern" class="btn-util" title="Bật/tắt màn thử SMPTE trên LED (Phím T)">
+                <span>Màn thử</span><kbd>T</kbd>
+              </button>
+              <button id="btn-stop-all" class="btn-util btn-util-stop" title="Dừng tất cả nhạc và hình ngay (Phím Esc)">
+                <span>Dừng tất cả</span><kbd>Esc</kbd>
+              </button>
+            </div>
+          </div>
+
+          <!-- LED + Nhạc điều khiển nhanh (VirtualDJ-style) -->
+          <div id="perf-led-music-panel" class="perf-led-music-panel" role="region" aria-label="Điều khiển nhanh LED và VirtualDJ">
+            <div class="perf-header">
+              <div class="perf-header-left">
+                <span class="perf-title">LED + VIRTUALDJ DECK</span>
+                <span id="perf-bpm-readout" class="perf-bpm-badge mono-val">120 BPM</span>
+                <div class="perf-header-tools">
+                  <button id="perf-btn-playpause" class="perf-mini-btn" type="button" title="Tạm dừng / Phát tiếp nhạc đang chạy">Play/Pause</button>
+                  <button id="perf-btn-bend-down" class="perf-mini-btn" type="button" title="Giữ để hãm nhẹ nhịp (-4%) giống mâm xoay Jog Wheel">Bend -</button>
+                  <button id="perf-btn-bend-up" class="perf-mini-btn" type="button" title="Giữ để đẩy nhẹ nhịp (+4%) giống mâm xoay Jog Wheel">Bend +</button>
+                  <button id="perf-btn-keylock" class="perf-mini-btn is-active" type="button" title="Key Lock (Master Tempo): giữ nguyên tông giọng khi đổi tốc độ">Key Lock</button>
+                </div>
               </div>
-              <span id="track-time" class="track-time">00:00 / 00:00</span>
-              <span class="beat-pill">
-                <span id="beat-lamp" class="beat-lamp"></span>
-                <span>BEAT</span>
-                <span id="beat-rate" class="mono-val">0.0 /s</span>
-              </span>
+              <button id="perf-toggle-btn" class="perf-collapse-btn" type="button" title="Thu gọn hoặc mở bảng LED + VirtualDJ">Thu gọn</button>
+            </div>
+
+            <div id="perf-body" class="perf-body">
+              <div class="perf-col perf-led">
+                <div class="perf-col-label">LED NHANH &amp; MACRO</div>
+                <div class="perf-btn-row">
+                  <button id="perf-btn-blackout" class="perf-btn perf-btn-led" type="button" title="Bật/tắt đen màn LED (Phím B)">Đen màn <kbd>B</kbd></button>
+                  <button id="perf-btn-flash" class="perf-btn perf-btn-led" type="button" title="Đánh Flash tức thì (Phím G)">Flash <kbd>G</kbd></button>
+                  <button id="perf-btn-strobe" class="perf-btn perf-btn-led" type="button" title="Giữ để chớp Strobe 16Hz liên tục (Giữ phím S)">Strobe <kbd>S</kbd></button>
+                </div>
+                <div class="perf-slider-row">
+                  <span class="perf-slider-label">Đèn LED</span>
+                  <input type="range" id="perf-led-intensity" min="0" max="100" value="80" title="Cường độ đèn / Strobe LED">
+                  <span id="perf-led-val" class="perf-val mono-val">80%</span>
+                </div>
+                <div class="perf-btn-row perf-macro-row">
+                  <button id="perf-macro-1" class="perf-btn perf-btn-macro" type="button" title="Đánh Flash LED và cắt nhạc tức thì">Flash+Cắt</button>
+                  <button id="perf-macro-2" class="perf-btn perf-btn-macro" type="button" title="Phủ đen màn LED và tắt dần nhạc 2 giây">Đen+Fade</button>
+                  <button id="perf-macro-3" class="perf-btn perf-btn-macro" type="button" title="Giữ để chớp Strobe 16Hz và đồng bộ nhịp BPM">Strobe+Sync</button>
+                </div>
+              </div>
+
+              <div class="perf-col perf-music">
+                <div class="perf-col-label">VIRTUALDJ DECK (CUE · LOOP · FX)</div>
+                <div class="perf-deck-top-row">
+                  <button id="perf-btn-sync" class="perf-btn perf-btn-music" type="button" title="Đồng bộ pha nhịp Master BPM (Phím Y)">Sync <kbd>Y</kbd></button>
+                  <button id="perf-btn-cue" class="perf-btn perf-btn-music" type="button" title="Đặt / nhảy điểm Cue chính • Chuột phải để đặt lại">Cue</button>
+                  <button id="perf-btn-loop" class="perf-btn perf-btn-music" type="button" title="Bật/tắt vòng lặp theo số nhịp đã chọn (Phím L)">Loop <kbd>L</kbd></button>
+                  <select id="perf-loop-beats" class="perf-loop-select" title="Chọn độ dài vòng lặp (nhịp)">
+                    <option value="0.5">1/2B</option>
+                    <option value="1">1B</option>
+                    <option value="2">2B</option>
+                    <option value="4" selected>4B</option>
+                    <option value="8">8B</option>
+                  </select>
+                </div>
+                <div class="perf-hotcue-row" aria-label="4 điểm Hot Cue">
+                  <button class="perf-btn perf-hotcue-btn" data-hc="0" type="button" title="Hot Cue 1: bấm đặt/nhảy • chuột phải xóa">HC 1</button>
+                  <button class="perf-btn perf-hotcue-btn" data-hc="1" type="button" title="Hot Cue 2: bấm đặt/nhảy • chuột phải xóa">HC 2</button>
+                  <button class="perf-btn perf-hotcue-btn" data-hc="2" type="button" title="Hot Cue 3: bấm đặt/nhảy • chuột phải xóa">HC 3</button>
+                  <button class="perf-btn perf-hotcue-btn" data-hc="3" type="button" title="Hot Cue 4: bấm đặt/nhảy • chuột phải xóa">HC 4</button>
+                </div>
+                <div class="perf-sliders-2col">
+                  <div class="perf-slider-row">
+                    <span class="perf-slider-label">Pitch</span>
+                    <input type="range" id="perf-pitch" min="-12" max="12" step="1" value="0" title="Tốc độ nhạc (-12% đến +12%, nháy đúp về 0%)">
+                    <span id="perf-pitch-val" class="perf-val mono-val">0%</span>
+                  </div>
+                  <div class="perf-slider-row">
+                    <span class="perf-slider-label">Filter</span>
+                    <input type="range" id="perf-filter" min="-100" max="100" step="1" value="0" title="Color Filter: trái = LPF, giữa = tắt, phải = HPF (nháy đúp về 0)">
+                    <span id="perf-filter-val" class="perf-val mono-val">0</span>
+                  </div>
+                  <div class="perf-slider-row">
+                    <span class="perf-slider-label">Echo</span>
+                    <input type="range" id="perf-echo" min="0" max="100" step="1" value="0" title="Echo FX đồng bộ theo BPM (nháy đúp về 0%)">
+                    <span id="perf-echo-val" class="perf-val mono-val">0%</span>
+                  </div>
+                  <div class="perf-slider-row">
+                    <span class="perf-slider-label">Cross</span>
+                    <input type="range" id="perf-cross-fader" min="0" max="100" step="1" value="50" title="Cross-fader giữa Nhạc nền và SFX (nháy đúp về giữa)">
+                    <span id="perf-cross-val" class="perf-val mono-val">50</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="perf-col perf-eq">
+                <div class="perf-col-label-row">
+                  <span class="perf-col-label">3-BAND EQ</span>
+                  <button id="perf-eq-reset" class="perf-mini-btn" type="button" title="Đặt lại toàn bộ EQ về 0 dB">Reset</button>
+                </div>
+                <div class="perf-eq-row">
+                  <button id="perf-eq-kill-high" class="perf-kill-btn" data-band="high" type="button" title="Cắt hoàn toàn dải Treble (High Kill)">H</button>
+                  <input type="range" id="perf-eq-high" min="-24" max="12" step="1" value="0" title="EQ High (Treble, nháy đúp về 0 dB)">
+                  <span id="perf-eq-high-val" class="perf-val mono-val">0dB</span>
+                </div>
+                <div class="perf-eq-row">
+                  <button id="perf-eq-kill-mid" class="perf-kill-btn" data-band="mid" type="button" title="Cắt hoàn toàn dải Mid (Mid Kill)">M</button>
+                  <input type="range" id="perf-eq-mid" min="-24" max="12" step="1" value="0" title="EQ Mid (nháy đúp về 0 dB)">
+                  <span id="perf-eq-mid-val" class="perf-val mono-val">0dB</span>
+                </div>
+                <div class="perf-eq-row">
+                  <button id="perf-eq-kill-low" class="perf-kill-btn" data-band="low" type="button" title="Cắt hoàn toàn dải Bass (Low Kill)">L</button>
+                  <input type="range" id="perf-eq-low" min="-24" max="12" step="1" value="0" title="EQ Low (Bass, nháy đúp về 0 dB)">
+                  <span id="perf-eq-low-val" class="perf-val mono-val">0dB</span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="deck-wave-container" title="Kéo hoặc bấm để tua vị trí phát nhạc">
-            <canvas id="spectrum-canvas" width="640" height="54"></canvas>
-            <input type="range" id="track-seek" class="seek-overlay" min="0" max="1000" value="0">
-          </div>
-
-          <div class="mixer-meters">
-            <div class="mixer-row">
-              <span class="mixer-label">Master</span>
-              <input type="range" id="master-vol" class="mixer-slider" min="0" max="100" value="100">
-              <div class="vu-meter" id="master-vu-meter"></div>
-              <span id="master-vol-val" class="mono-val mixer-pct">100%</span>
+          <!-- Media Waveform + Thanh trượt âm lượng + 3-Band Meters -->
+          <div class="media-console">
+            <div class="track-header-row">
+              <div class="track-title-wrap">
+                <svg class="ui-icon music-dot" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path d="M9 18V5l12-2v13"/>
+                  <circle cx="6" cy="18" r="3"/>
+                  <circle cx="18" cy="16" r="3"/>
+                </svg>
+                <span id="track-name" class="track-name">Chưa phát nhạc</span>
+              </div>
+              <div class="track-metrics">
+                <div class="band-meters-mini" title="Mức năng lượng 3 dải tần Bass / Mid / High">
+                  <span class="band-chip">B<span class="band-track"><i id="band-meter-bass" class="band-fill band-bass"></i></span></span>
+                  <span class="band-chip">M<span class="band-track"><i id="band-meter-mid" class="band-fill band-mid"></i></span></span>
+                  <span class="band-chip">H<span class="band-track"><i id="band-meter-high" class="band-fill band-high"></i></span></span>
+                </div>
+                <span id="track-time" class="track-time">00:00 / 00:00</span>
+                <span class="beat-pill">
+                  <span id="beat-lamp" class="beat-lamp"></span>
+                  <span>Beat</span>
+                  <span id="beat-rate" class="mono-val">0.0 /s</span>
+                </span>
+              </div>
             </div>
-            <div class="mixer-row">
-              <span class="mixer-label">SFX</span>
-              <input type="range" id="sfx-master-vol" class="mixer-slider" min="0" max="100" value="90">
-              <div class="vu-meter" id="sfx-vu-meter"></div>
-              <span id="sfx-vol-val" class="mono-val mixer-pct">90%</span>
+
+            <div class="deck-wave-container" title="Kéo hoặc bấm để tua vị trí phát nhạc">
+              <canvas id="spectrum-canvas" width="640" height="54"></canvas>
+              <input type="range" id="track-seek" class="seek-overlay" min="0" max="1000" value="0">
+            </div>
+
+            <div class="mixer-meters">
+              <div class="mixer-row">
+                <span class="mixer-label">Master</span>
+                <input type="range" id="master-vol" class="mixer-slider" min="0" max="100" value="100">
+                <div class="vu-meter" id="master-vu-meter"></div>
+                <span id="master-vol-val" class="mono-val mixer-pct">100%</span>
+              </div>
+              <div class="mixer-row">
+                <span class="mixer-label">SFX</span>
+                <input type="range" id="sfx-master-vol" class="mixer-slider" min="0" max="100" value="90">
+                <div class="vu-meter" id="sfx-vu-meter"></div>
+                <span id="sfx-vol-val" class="mono-val mixer-pct">90%</span>
+              </div>
             </div>
           </div>
         </div>
-
         <!-- ==================== TRACK LIST NHẠC THỦ CÔNG + ĐỒNG HỒ CHƯƠNG TRÌNH ==================== -->
         <div id="tracklist-workspace" class="tracklist-workspace">
           <!-- TRÁI: TRACK LIST ĐỘC LẬP VỚI CUE -->
@@ -520,23 +682,23 @@
 
     <div class="fs-col-resizer" data-resize="right" title="Kéo để chỉnh độ rộng cột phải"></div>
 
-    <!-- ==================== CỘT 3 (PHẢI): THUỘC TÍNH CUE ==================== -->
+    <!-- ==================== CỘT 3: THUỘC TÍNH CUE ==================== -->
     <section id="editor-panel" class="col-panel col-right">
       <div class="col-header">
-        <span id="editing-cue-badge" class="col-title">Thuộc tính Cue</span>
-        <span id="lock-badge" class="lock-pill hidden">Đang khóa kịch bản</span>
+        <span id="editing-cue-badge" class="col-title">Thuộc tính cue</span>
+        <span id="lock-badge" class="lock-pill hidden">Đang khóa</span>
       </div>
 
       <div class="inspector-tabs">
-        <button class="tab-btn active" data-tab="tab-general">Chung &amp; Hình</button>
-        <button class="tab-btn" data-tab="tab-audio">Nhạc &amp; Cắt</button>
-        <button class="tab-btn" data-tab="tab-fx">Hiệu ứng FX</button>
+        <button class="tab-btn active" data-tab="tab-general">Chung</button>
+        <button class="tab-btn" data-tab="tab-audio">Âm thanh</button>
+        <button class="tab-btn" data-tab="tab-fx">Hiệu ứng</button>
         <button class="tab-btn" data-tab="tab-text">Chữ LED</button>
-        <button class="tab-btn" data-tab="tab-ledsync">LED Beat/DMX</button>
+        <button class="tab-btn" data-tab="tab-ledsync">Đèn &amp; DMX</button>
       </div>
 
       <div id="editor-empty" class="editor-empty">
-        Kéo thả <b>Ảnh, Video hoặc Nhạc</b> trực tiếp vào vùng <b>Danh sách Cue</b> bên trái, hoặc bấm <b>Nhập file</b> / <b>＋ Thêm Cue</b> để bắt đầu.
+        Kéo thả ảnh, video hoặc nhạc trực tiếp vào danh sách Cue bên trái, hoặc bấm <strong>Nhập tệp</strong> để bắt đầu
       </div>
 
       <div id="editor-body" class="editor-body hidden">
@@ -544,43 +706,43 @@
         <div id="tab-general" class="tab-pane active">
           <label class="field">
             <span>Tên cue</span>
-            <input type="text" id="ed-name" class="edit-lockable-input" placeholder="Ví dụ: Cue 1">
+            <input type="text" id="ed-name" class="edit-lockable-input" placeholder="Tên cue">
           </label>
 
           <label class="field">
             <span>Ghi chú vận hành / MC (hiện trên Stage Display)</span>
-            <textarea id="ed-note" class="edit-lockable-input" rows="2" placeholder="Ví dụ: Đợi MC giới thiệu xong mới bấm GO"></textarea>
+            <textarea id="ed-note" class="edit-lockable-input" rows="2" placeholder="Ghi chú cho MC hoặc kỹ thuật"></textarea>
           </label>
 
           <label class="field">
-            <span>Loại nguồn hình lên LED</span>
+            <span>Nguồn hình lên LED</span>
             <select id="ed-source-type" class="edit-lockable-input">
               <option value="media">File ảnh / video (Media)</option>
               <option value="camera">Camera trực tiếp / Capture Card</option>
-              <option value="generator">Đồ họa VJ tự tạo (VJ Generator)</option>
+              <option value="generator">Đồ họa VJ tự tạo</option>
             </select>
           </label>
 
           <div id="wrap-vis-media" class="field">
-            <span>File ảnh / video lên LED (hỗ trợ kéo thả)</span>
+            <span>Tệp ảnh / video lên LED</span>
             <input type="hidden" id="ed-vis">
-            <div id="dropzone-vis" class="media-dropzone media-dropzone-vis edit-lockable-zone" tabindex="0" role="button" title="Kéo thả file Ảnh hoặc Video từ máy tính vào đây, hoặc bấm để chọn file">
+            <div id="dropzone-vis" class="media-dropzone media-dropzone-vis edit-lockable-zone" tabindex="0" role="button" title="Kéo thả ảnh hoặc video vào đây, hoặc bấm để chọn tệp">
               <div class="dz-content">
                 <div class="dz-title-row">
-                  <span id="dz-vis-badge" class="dz-type-badge hidden">ẢNH</span>
-                  <span id="dz-vis-title" class="dz-title">Kéo thả file</span>
+                  <span id="dz-vis-badge" class="dz-type-badge hidden">Ảnh</span>
+                  <span id="dz-vis-title" class="dz-title">Kéo thả tệp</span>
                 </div>
-                <div id="dz-vis-sub" class="dz-sub">Ảnh hoặc Video (MP4, WEBM, JPG, PNG, WEBP, GIF) — để trống nếu giữ hình cũ</div>
+                <div id="dz-vis-sub" class="dz-sub">MP4, WEBM, JPG, PNG, WEBP, GIF — để trống nếu giữ hình cũ</div>
               </div>
               <div class="dz-actions">
-                <button type="button" id="btn-pick-vis" class="btn btn-sm btn-fx edit-lockable">Chọn file</button>
+                <button type="button" id="btn-pick-vis" class="btn btn-sm btn-fx edit-lockable">Chọn tệp</button>
                 <button type="button" id="btn-clear-vis" class="btn btn-sm edit-lockable">Bỏ hình</button>
               </div>
             </div>
           </div>
 
           <div id="wrap-vis-camera" class="field hidden">
-            <span>Chọn nguồn Camera / HDMI Capture</span>
+            <span>Nguồn Camera / HDMI Capture</span>
             <div class="popover-row">
               <select id="ed-camera-id" class="ctrl-select grow edit-lockable-input"></select>
               <button type="button" id="btn-refresh-cameras" class="btn btn-sm btn-fx">Làm mới</button>
@@ -588,14 +750,14 @@
           </div>
 
           <div id="wrap-vis-generator" class="field hidden">
-            <span>Chọn hiệu ứng đồ họa VJ Generator</span>
+            <span>Hiệu ứng đồ họa VJ</span>
             <select id="ed-generator" class="ctrl-select edit-lockable-input">
-              <option value="laser-beams">Chùm tia Laser sân khấu (Laser Beams)</option>
-              <option value="spectrum-bars">Cột sóng phổ nhạc Neon (Spectrum Bars)</option>
-              <option value="strobe-matrix">Ma trận LED Matrix (Strobe Matrix)</option>
-              <option value="pulse-rings">Vòng sóng xung kích (Pulse Rings)</option>
-              <option value="cyber-grid">Lưới không gian Cyber (Cyber Grid)</option>
-              <option value="plasma-wave">Sóng Plasma đa sắc (Plasma Wave)</option>
+              <option value="laser-beams">Chùm tia Laser sân khấu</option>
+              <option value="spectrum-bars">Cột sóng phổ nhạc</option>
+              <option value="strobe-matrix">Ma trận LED Matrix</option>
+              <option value="pulse-rings">Vòng sóng xung kích</option>
+              <option value="cyber-grid">Lưới không gian</option>
+              <option value="plasma-wave">Sóng Plasma</option>
             </select>
           </div>
 
@@ -606,15 +768,15 @@
                 <option value="fade">Mờ chéo (Fade)</option>
                 <option value="cut">Cắt thẳng (Cut)</option>
                 <option value="black">Qua màn đen (Black)</option>
-                <option value="slide-left">Trượt sang trái (Slide Left)</option>
-                <option value="slide-right">Trượt sang phải (Slide Right)</option>
+                <option value="slide-left">Trượt trái (Slide Left)</option>
+                <option value="slide-right">Trượt phải (Slide Right)</option>
                 <option value="zoom">Thu phóng (Zoom)</option>
-                <option value="wipe-left">Gạt màn trái (Wipe Left)</option>
-                <option value="wipe-right">Gạt màn phải (Wipe Right)</option>
-                <option value="wipe-up">Gạt lên trên (Wipe Up)</option>
-                <option value="circle-iris">Mở vòng tròn (Circle Iris)</option>
-                <option value="blur-dissolve">Nhòe chuyển cảnh (Blur Dissolve)</option>
-                <option value="flash-cut">Chớp sáng cắt (Flash Cut)</option>
+                <option value="wipe-left">Gạt trái (Wipe Left)</option>
+                <option value="wipe-right">Gạt phải (Wipe Right)</option>
+                <option value="wipe-up">Gạt lên (Wipe Up)</option>
+                <option value="circle-iris">Mở vòng tròn (Iris)</option>
+                <option value="blur-dissolve">Nhòe chuyển cảnh</option>
+                <option value="flash-cut">Chớp sáng cắt</option>
               </select>
             </label>
 
@@ -634,10 +796,9 @@
             </select>
           </label>
 
-          <!-- Nút gạt Lặp video -->
           <div class="toggle-box">
             <label class="switch-row">
-              <span class="switch-label">Lặp lại video liên tục (Loop)</span>
+              <span class="switch-label">Lặp video liên tục (Loop)</span>
               <span class="switch-ui">
                 <input type="checkbox" id="ed-loop" class="edit-lockable-input">
                 <span class="switch-slider"></span>
@@ -645,7 +806,6 @@
             </label>
           </div>
 
-          <!-- Hộp Âm thanh gốc từ Video -->
           <div class="toggle-box">
             <label class="switch-row">
               <span class="switch-label switch-label-strong">Âm thanh gốc từ Video</span>
@@ -656,14 +816,14 @@
             </label>
             <div id="group-video-sound" class="section-lock-body">
               <label class="slider-item">
-                <span>Âm lượng tiếng gốc video: <b id="ed-vvol-val">100</b>%</span>
+                <span>Âm lượng tiếng gốc video: <b id="ed-vvol-val" class="mono-val">100</b>%</span>
                 <input type="range" id="ed-vvol" min="0" max="100" value="100">
               </label>
             </div>
           </div>
 
           <label class="field">
-            <span>Tự chuyển cue kế tiếp (Auto-follow)</span>
+            <span>Tự chuyển Cue kế tiếp</span>
             <select id="ed-autofollow" class="edit-lockable-input">
               <option value="none">Thủ công (Chờ bấm GO)</option>
               <option value="time">Tự chuyển sau X giây</option>
@@ -682,15 +842,15 @@
         <!-- TAB 2: NHẠC & CẮT ĐOẠN -->
         <div id="tab-audio" class="tab-pane">
           <div class="field">
-            <span>File nhạc riêng — MP3 / WAV / M4A (hỗ trợ kéo thả)</span>
+            <span>Tệp nhạc riêng (MP3, WAV, M4A)</span>
             <input type="hidden" id="ed-aud">
-            <div id="dropzone-aud" class="media-dropzone media-dropzone-aud edit-lockable-zone" tabindex="0" role="button" title="Kéo thả file Nhạc (MP3, WAV, M4A...) từ máy tính vào đây, hoặc bấm để chọn file">
+            <div id="dropzone-aud" class="media-dropzone media-dropzone-aud edit-lockable-zone" tabindex="0" role="button" title="Kéo thả tệp nhạc vào đây, hoặc bấm để chọn tệp">
               <div class="dz-content">
                 <div class="dz-title-row">
-                  <span id="dz-aud-badge" class="dz-type-badge dz-badge-audio hidden">NHẠC</span>
-                  <span id="dz-aud-title" class="dz-title">Kéo thả file</span>
+                  <span id="dz-aud-badge" class="dz-type-badge dz-badge-audio hidden">Nhạc</span>
+                  <span id="dz-aud-title" class="dz-title">Kéo thả tệp</span>
                 </div>
-                <div id="dz-aud-sub" class="dz-sub">Hỗ trợ MP3, WAV, M4A, AAC, FLAC, OGG — tự tắt nhạc Cue trước nếu để trống</div>
+                <div id="dz-aud-sub" class="dz-sub">MP3, WAV, M4A, AAC, FLAC, OGG — để trống sẽ tắt nhạc Cue trước</div>
               </div>
               <div class="dz-actions">
                 <button type="button" id="btn-pick-aud" class="btn btn-sm btn-emerald edit-lockable">Chọn nhạc</button>
@@ -711,21 +871,21 @@
 
           <div id="group-audio-track" class="section-lock-body">
             <label class="field">
-              <span>Âm lượng bài (<b id="ed-vol-val">100</b>%)</span>
+              <span>Âm lượng bài (<b id="ed-vol-val" class="mono-val">100</b>%)</span>
               <input type="range" id="ed-vol" min="0" max="100" value="100">
             </label>
 
             <div class="form-grid-2">
               <label class="field">
-                <span>Vào dần Fade In (s)</span>
+                <span>Fade In (s)</span>
                 <input type="number" id="ed-fadein" class="edit-lockable-input" min="0" max="15" step="0.1" value="0.5">
               </label>
               <label class="field">
-                <span>Bắt đầu từ (giây)</span>
+                <span>Bắt đầu từ (s)</span>
                 <input type="number" id="ed-startat" class="edit-lockable-input" min="0" max="7200" step="0.1" value="0">
               </label>
               <label class="field" style="grid-column: span 2">
-                <span>Kết thúc tại (0 = phát hết bài)</span>
+                <span>Kết thúc tại (0 = hết bài)</span>
                 <input type="number" id="ed-endat" class="edit-lockable-input" min="0" max="7200" step="0.1" value="0">
               </label>
             </div>
@@ -741,7 +901,7 @@
 
           <div id="group-audio-fadeout" class="section-lock-body">
             <label class="field">
-              <span>Thời gian tắt dần nhạc của Cue trước — Fade Out (giây)</span>
+              <span>Thời gian Fade Out nhạc Cue trước (giây)</span>
               <input type="number" id="ed-fadeout" class="edit-lockable-input" min="0" max="15" step="0.1" value="0.8">
             </label>
           </div>
@@ -760,7 +920,7 @@
 
             <div id="group-beat-fx" class="section-lock-body">
               <div class="fx-header-row">
-                <span class="lbl-muted">Kiểm tra nhanh:</span>
+                <span class="lbl-muted">Kiểm tra nhanh</span>
                 <button id="btn-test-beat" class="btn btn-sm btn-fx">Thử beat trên LED</button>
               </div>
 
@@ -768,93 +928,91 @@
                 <label class="field">
                   <span>Nguồn beat</span>
                   <select id="fx-src" class="ctrl-select">
-                    <option value="auto">Nhạc phần mềm (Tự dò DSP)</option>
-                    <option value="video">Tiếng video đang phát (Tự dò DSP)</option>
-                    <option value="ext">Trực tiếp từ Mixer / DJ (Line-In)</option>
-                    <option value="bpm">Theo nhịp BPM cố định</option>
+                    <option value="auto">Nhạc phần mềm (DSP)</option>
+                    <option value="video">Tiếng video đang phát (DSP)</option>
+                    <option value="ext">Mixer / Line-In</option>
+                    <option value="bpm">Nhịp BPM cố định</option>
                   </select>
                 </label>
                 <label class="field">
                   <span>Kiểu chuyển động</span>
                   <select id="fx-motion" class="ctrl-select">
-                    <option value="smooth">Mượt (ease-out)</option>
-                    <option value="step">Giật nấc (steps)</option>
-                    <option value="spring">Lò xo (nảy quá đà)</option>
+                    <option value="smooth">Mượt (Ease-out)</option>
+                    <option value="step">Giật nấc (Steps)</option>
+                    <option value="spring">Lò xo (Spring)</option>
                   </select>
                 </label>
               </div>
 
               <div id="fx-ext-controls" class="ext-dj-box hidden">
                 <div class="fx-subbox-head">
-                  <span class="ext-dj-badge">🎧 LIVE MIXER / DJ INPUT</span>
+                  <span class="ext-dj-badge">Ngõ vào Mixer / DJ</span>
                   <div class="vu-meter" id="fx-ext-vu-meter" style="width:92px"></div>
                 </div>
                 <label class="field">
-                  <span>Cổng thu tín hiệu từ Mixer (USB Soundcard / Line-In)</span>
+                  <span>Cổng thu tín hiệu (USB / Line-In)</span>
                   <select id="fx-ext-device" class="ctrl-select"></select>
                 </label>
                 <label class="slider-item">
-                  <span>Độ lớn tín hiệu vào (Input Gain): <b id="fx-ext-gain-v">100</b>%</span>
+                  <span>Input Gain: <b id="fx-ext-gain-v" class="mono-val">100</b>%</span>
                   <input type="range" id="fx-ext-gain" min="20" max="400" step="5" value="100">
                 </label>
-                <div class="lbl-muted" style="font-size:10.5px">
-                  Chỉ phân tích nhịp cho màn LED, không phát lặp ra loa. Chỉnh Input Gain sao cho vạch tín hiệu nhảy xanh–vàng theo tiếng bass DJ.
-                </div>
+                <div class="lbl-muted">Chỉ phân tích nhịp, không phát lặp ra loa</div>
               </div>
 
               <div id="fx-video-controls" class="ext-dj-box video-dsp-box hidden">
                 <div class="fx-subbox-head">
-                  <span class="ext-dj-badge">🎬 TIẾNG VIDEO ĐANG PHÁT (DSP)</span>
+                  <span class="ext-dj-badge">Tiếng video đang phát (DSP)</span>
                   <div class="vu-meter" id="fx-video-vu-meter" style="width:92px"></div>
                 </div>
-                <div id="fx-video-status" class="lbl-muted video-dsp-status">Đang kiểm tra trạng thái video...</div>
+                <div id="fx-video-status" class="lbl-muted video-dsp-status">Đang kiểm tra trạng thái video</div>
                 <div id="fx-video-actions" class="btn-row-tight hidden">
-                  <button type="button" id="btn-fx-enable-vsound" class="btn btn-sm btn-fx hidden">Bật tiếng gốc Video</button>
-                  <button type="button" id="btn-fx-go-selected" class="btn btn-sm btn-emerald hidden">▶ Phát Cue này (GO)</button>
+                  <button type="button" id="btn-fx-enable-vsound" class="btn btn-sm btn-fx hidden">Bật tiếng gốc video</button>
+                  <button type="button" id="btn-fx-go-selected" class="btn btn-sm btn-emerald hidden">Phát cue này</button>
                 </div>
               </div>
 
               <div id="fx-bpm-controls" class="bpm-controls hidden">
                 <label class="inline-num">BPM <input type="number" id="fx-bpm" min="40" max="240" value="120"></label>
-                <label class="inline-num">Offset(s) <input type="number" id="fx-off" min="-5" max="5" step="0.02" value="0"></label>
-                <button id="btn-tap-bpm" class="btn btn-sm btn-fx">TAP Tempo</button>
+                <label class="inline-num">Offset (s) <input type="number" id="fx-off" min="-5" max="5" step="0.02" value="0"></label>
+                <button id="btn-tap-bpm" class="btn btn-sm btn-fx">Tap Tempo</button>
               </div>
 
               <div class="fx-presets-block">
                 <div class="fx-subbox-head">
-                  <span class="lbl-muted">Preset 1 chạm:</span>
-                  <button id="btn-save-preset" class="btn btn-sm">+ Lưu preset</button>
+                  <span class="lbl-muted">Preset nhanh</span>
+                  <button id="btn-save-preset" class="btn btn-sm">Lưu preset</button>
                 </div>
                 <div id="fx-preset-buttons" class="preset-btns"></div>
               </div>
 
               <div class="fx-sliders-grid-2">
                 <label class="slider-item">
-                  <span>Phóng to: <b id="fx-scale-v">6</b>%</span>
+                  <span>Phóng to: <b id="fx-scale-v" class="mono-val">6</b>%</span>
                   <input type="range" id="fx-scale" min="0" max="25" step="0.5" value="6">
                 </label>
                 <label class="slider-item">
-                  <span>Rung: <b id="fx-shake-v">12</b> px</span>
+                  <span>Rung: <b id="fx-shake-v" class="mono-val">12</b> px</span>
                   <input type="range" id="fx-shake" min="0" max="60" step="1" value="12">
                 </label>
                 <label class="slider-item">
-                  <span>Xoay: <b id="fx-rot-v">1.5</b>°</span>
+                  <span>Xoay: <b id="fx-rot-v" class="mono-val">1.5</b>°</span>
                   <input type="range" id="fx-rot" min="0" max="8" step="0.1" value="1.5">
                 </label>
                 <label class="slider-item">
-                  <span>Tăng sáng: <b id="fx-bright-v">40</b>%</span>
+                  <span>Tăng sáng: <b id="fx-bright-v" class="mono-val">40</b>%</span>
                   <input type="range" id="fx-bright" min="0" max="150" step="5" value="40">
                 </label>
                 <label class="slider-item">
-                  <span>Đổi màu: <b id="fx-hue-v">0</b>°</span>
+                  <span>Đổi màu: <b id="fx-hue-v" class="mono-val">0</b>°</span>
                   <input type="range" id="fx-hue" min="0" max="120" step="5" value="0">
                 </label>
                 <label class="slider-item">
-                  <span>Chớp trắng: <b id="fx-flash-v">0</b>%</span>
+                  <span>Chớp trắng: <b id="fx-flash-v" class="mono-val">0</b>%</span>
                   <input type="range" id="fx-flash" min="0" max="90" step="5" value="0">
                 </label>
                 <label class="slider-item" style="grid-column: span 2">
-                  <span>Thời gian hồi: <b id="fx-decay-v">220</b> ms</span>
+                  <span>Thời gian hồi: <b id="fx-decay-v" class="mono-val">220</b> ms</span>
                   <input type="range" id="fx-decay" min="60" max="800" step="10" value="220">
                 </label>
               </div>
@@ -866,29 +1024,34 @@
               <div id="bass-preset-buttons" class="preset-btns"></div>
               <div class="fx-sliders-grid-2">
                 <label class="slider-item">
-                  <span>Độ nhạy: <b id="fx-sens-v">6</b></span>
+                  <span>Độ nhạy: <b id="fx-sens-v" class="mono-val">6</b></span>
                   <input type="range" id="fx-sens" min="1" max="10" step="1" value="6">
                 </label>
                 <label class="slider-item">
-                  <span>Cách nhịp tối thiểu: <b id="fx-min-interval-v">100</b> ms</span>
+                  <span>Cách nhịp tối thiểu: <b id="fx-min-interval-v" class="mono-val">100</b> ms</span>
                   <input type="range" id="fx-min-interval" min="60" max="300" step="5" value="100">
                 </label>
                 <label class="slider-item">
-                  <span>Dải bass thấp: <b id="fx-bass-low-v">35</b> Hz</span>
+                  <span>Dải bass thấp: <b id="fx-bass-low-v" class="mono-val">35</b> Hz</span>
                   <input type="range" id="fx-bass-low" min="20" max="80" step="1" value="35">
                 </label>
                 <label class="slider-item">
-                  <span>Dải bass cao: <b id="fx-bass-high-v">150</b> Hz</span>
+                  <span>Dải bass cao: <b id="fx-bass-high-v" class="mono-val">150</b> Hz</span>
                   <input type="range" id="fx-bass-high" min="80" max="250" step="5" value="150">
                 </label>
               </div>
               <label class="slider-item" id="wrap-fx-delay">
-                <span>Bù trễ âm thanh (<b id="fx-delay-ms-v">50</b> ms) — tăng nếu hình chậm hơn tiếng</span>
+                <span>Bù trễ âm thanh (<b id="fx-delay-ms-v" class="mono-val">50</b> ms)</span>
                 <input type="range" id="fx-delay-ms" min="0" max="200" step="5" value="50">
               </label>
               <div class="bass-chart-wrap">
-                <div class="lbl-muted" style="font-size:10.5px;margin-bottom:3px">
-                  4s gần nhất: <span style="color:#ff3da8">━━ O[n]</span> · <span style="color:#f59e0b">- - T</span> · <span style="color:#ef4444">| Beat</span>
+                <div class="bass-chart-legend">
+                  <span>4s gần nhất</span>
+                  <span class="legend-items">
+                    <span class="leg-onset">O[n]</span>
+                    <span class="leg-thresh">Ngưỡng T</span>
+                    <span class="leg-beat">Beat</span>
+                  </span>
                 </div>
                 <canvas id="bass-chart-canvas" width="420" height="64"></canvas>
               </div>
@@ -907,10 +1070,10 @@
             <div id="group-idle-fx" class="section-lock-body">
               <div class="fx-header-row">
                 <select id="fx-idle-style" class="ctrl-select">
-                  <option value="smooth">Trôi ngẫu nhiên mượt (Cinema Float)</option>
-                  <option value="jitter">Cầm máy linh hoạt (Handheld)</option>
+                  <option value="smooth">Trôi mượt (Cinema Float)</option>
+                  <option value="jitter">Cầm máy (Handheld)</option>
                 </select>
-                <button id="btn-test-idle" class="btn btn-sm btn-fx">▶ Thử rung nền</button>
+                <button id="btn-test-idle" class="btn btn-sm btn-fx">Thử rung nền</button>
               </div>
 
               <label class="switch-row">
@@ -923,23 +1086,23 @@
 
               <div class="fx-sliders-grid-2">
                 <label class="slider-item">
-                  <span>Biên độ trôi: <b id="fx-idle-amp-v">5</b> px</span>
+                  <span>Biên độ trôi: <b id="fx-idle-amp-v" class="mono-val">5</b> px</span>
                   <input type="range" id="fx-idle-amp" min="0" max="40" step="0.5" value="5">
                 </label>
                 <label class="slider-item">
-                  <span>Nghiêng nhẹ: <b id="fx-idle-rot-v">0.35</b>°</span>
+                  <span>Nghiêng nhẹ: <b id="fx-idle-rot-v" class="mono-val">0.35</b>°</span>
                   <input type="range" id="fx-idle-rot" min="0" max="4" step="0.05" value="0.35">
                 </label>
                 <label class="slider-item">
-                  <span>Thở (zoom): <b id="fx-idle-breath-v">0.6</b>%</span>
+                  <span>Thở (zoom): <b id="fx-idle-breath-v" class="mono-val">0.6</b>%</span>
                   <input type="range" id="fx-idle-breath" min="0" max="5" step="0.1" value="0.6">
                 </label>
                 <label class="slider-item">
-                  <span>Tốc độ trôi: <b id="fx-idle-speed-v">2.2</b></span>
+                  <span>Tốc độ trôi: <b id="fx-idle-speed-v" class="mono-val">2.2</b></span>
                   <input type="range" id="fx-idle-speed" min="0.2" max="8" step="0.1" value="2.2">
                 </label>
                 <label class="slider-item" style="grid-column: span 2">
-                  <span>Bám độ căng bass: <b id="fx-idle-couple-v">0.6</b></span>
+                  <span>Bám độ căng bass: <b id="fx-idle-couple-v" class="mono-val">0.6</b></span>
                   <input type="range" id="fx-idle-couple" min="0" max="1.5" step="0.05" value="0.6">
                 </label>
               </div>
@@ -948,7 +1111,7 @@
 
           <div id="group-overscan-fx" class="toggle-box section-lock-body">
             <label class="switch-row">
-              <span class="switch-label">Phóng nhẹ khung hình chống lộ viền đen (Overscan)</span>
+              <span class="switch-label">Phóng nhẹ khung hình chống lộ viền đen</span>
               <span class="switch-ui">
                 <input type="checkbox" id="fx-over" checked>
                 <span class="switch-slider"></span>
@@ -970,8 +1133,8 @@
 
             <div id="group-text-fx" class="section-lock-body">
               <label class="field">
-                <span>Nội dung chữ (có thể xuống dòng)</span>
-                <textarea id="txt-content" rows="3" placeholder="Ví dụ: CHÀO MỪNG QUÝ ĐẠI BIỂU"></textarea>
+                <span>Nội dung chữ</span>
+                <textarea id="txt-content" rows="3" placeholder="Nội dung hiển thị trên màn hình LED"></textarea>
               </label>
 
               <div class="form-grid-2">
@@ -990,12 +1153,12 @@
               </div>
 
               <label class="field">
-                <span>Cỡ chữ (<b id="txt-size-v">56</b> px)</span>
+                <span>Cỡ chữ (<b id="txt-size-v" class="mono-val">56</b> px)</span>
                 <input type="range" id="txt-size" min="18" max="180" value="56">
               </label>
 
               <label class="switch-row">
-                <span class="switch-label">Có khung nền mờ sau chữ</span>
+                <span class="switch-label">Khung nền mờ sau chữ</span>
                 <span class="switch-ui">
                   <input type="checkbox" id="txt-bgbox" checked>
                   <span class="switch-slider"></span>
@@ -1009,7 +1172,7 @@
         <div id="tab-ledsync" class="tab-pane">
           <div class="fx-subbox">
             <label class="switch-row">
-              <span class="fx-subbox-title">Chớp LED sân khấu theo Beat (Cue này)</span>
+              <span class="fx-subbox-title">Chớp LED sân khấu theo Beat</span>
               <span class="switch-ui">
                 <input type="checkbox" id="ledsync-on">
                 <span class="switch-slider"></span>
@@ -1027,12 +1190,12 @@
                     <option value="edge-chase">Chạy viền (Edge Chase)</option>
                     <option value="quadrant">Chớp 4 góc (Quadrant)</option>
                     <option value="matrix-bars">Cột Matrix (Matrix Bars)</option>
-                    <option value="invert-hit">Âm bản theo Beat (Invert Hit)</option>
-                    <option value="blinder">Đèn Blinder sân khấu</option>
+                    <option value="invert-hit">Âm bản theo Beat</option>
+                    <option value="blinder">Đèn Blinder</option>
                   </select>
                 </label>
                 <label class="field">
-                  <span>Bảng màu (Palette)</span>
+                  <span>Bảng màu</span>
                   <select id="ledsync-palette">
                     <option value="cyber">Cyber (Cyan / Pink)</option>
                     <option value="white">Trắng tinh (White)</option>
@@ -1048,11 +1211,11 @@
               <div id="ledsync-custom-colors" class="form-grid-2">
                 <label class="field">
                   <span>Màu A</span>
-                  <input type="color" id="ledsync-color-a" value="#00d2ff">
+                  <input type="color" id="ledsync-color-a" value="#e09124">
                 </label>
                 <label class="field">
                   <span>Màu B</span>
-                  <input type="color" id="ledsync-color-b" value="#ff007f">
+                  <input type="color" id="ledsync-color-b" value="#ffffff">
                 </label>
               </div>
 
@@ -1064,36 +1227,36 @@
                     <option value="bass">Theo Bass</option>
                     <option value="mid">Theo Mid</option>
                     <option value="high">Theo High</option>
-                    <option value="all">Toàn dải (All)</option>
+                    <option value="all">Toàn dải</option>
                   </select>
                 </label>
                 <label class="field">
-                  <span>Chia nhịp (Divider)</span>
+                  <span>Chia nhịp</span>
                   <select id="ledsync-divider">
                     <option value="0.25">¼x (Chậm 4 nhịp)</option>
                     <option value="0.5">½x (Nửa nhịp)</option>
                     <option value="1">1x (Mỗi nhịp)</option>
                     <option value="2">2x (Nhân đôi)</option>
-                    <option value="4">4x (Nhanh gấp 4)</option>
+                    <option value="4">4x (Gấp 4)</option>
                   </select>
                 </label>
               </div>
 
               <div class="fx-sliders-grid-2">
                 <label class="slider-item">
-                  <span>Cường độ: <b id="ledsync-intensity-v">80</b>%</span>
+                  <span>Cường độ: <b id="ledsync-intensity-v" class="mono-val">80</b>%</span>
                   <input type="range" id="ledsync-intensity" min="0" max="100" value="80">
                 </label>
                 <label class="slider-item">
-                  <span>Độ tắt dần: <b id="ledsync-decay-v">180</b>ms</span>
+                  <span>Độ tắt dần: <b id="ledsync-decay-v" class="mono-val">180</b>ms</span>
                   <input type="range" id="ledsync-decay" min="40" max="800" step="10" value="180">
                 </label>
                 <label class="slider-item">
-                  <span>Độ dày viền: <b id="ledsync-edge-v">10</b>%</span>
+                  <span>Độ dày viền: <b id="ledsync-edge-v" class="mono-val">10</b>%</span>
                   <input type="range" id="ledsync-edge" min="2" max="40" value="10">
                 </label>
                 <label class="field">
-                  <span>Hòa trộn (Blend)</span>
+                  <span>Hòa trộn</span>
                   <select id="ledsync-blend">
                     <option value="plus-lighter">Cộng sáng (Plus Lighter)</option>
                     <option value="screen">Màn hình (Screen)</option>
@@ -1113,9 +1276,9 @@
                 <select id="ledsync-dmx-mode">
                   <option value="beat-flash">Nháy theo Beat (Beat Flash)</option>
                   <option value="chase">Chạy đuổi từng đèn (Chase)</option>
-                  <option value="rainbow-beat">Đổi màu cầu vồng (Rainbow Beat)</option>
-                  <option value="bass-dimmer">Mờ sáng theo Bass (Bass Dimmer)</option>
-                  <option value="strobe">Chớp nhanh liên tục (Strobe)</option>
+                  <option value="rainbow-beat">Đổi màu cầu vồng</option>
+                  <option value="bass-dimmer">Mờ sáng theo Bass</option>
+                  <option value="strobe">Chớp liên tục (Strobe)</option>
                   <option value="solid">Sáng đều (Solid)</option>
                 </select>
               </label>
@@ -1138,20 +1301,35 @@
     </section>
   </main>
 
-  <!-- ==================== NGĂN KÉO DƯỚI ĐÁY KIỂU FREESHOW (BOTTOM DRAWER · CTRL+D) ==================== -->
-  <div id="fs-drawer-resizer" class="fs-drawer-resizer" title="Kéo lên/xuống để chỉnh chiều cao Ngăn kéo (Drawer)"></div>
+  <!-- ==================== NGĂN KÉO CÔNG CỤ DƯỚI ĐÁY (CTRL+D) ==================== -->
+  <div id="fs-drawer-resizer" class="fs-drawer-resizer" title="Kéo để chỉnh chiều cao ngăn kéo"></div>
   <section id="fs-drawer" class="fs-drawer">
-    <div class="fs-drawer-bar" role="tablist" aria-label="Ngăn kéo công cụ FreeShow">
+    <div class="fs-drawer-bar" role="tablist" aria-label="Ngăn kéo công cụ">
       <div class="fs-drawer-tabs">
-        <button type="button" id="perf-tab-sfx" class="drawer-tab-btn active" data-drawer-tab="perf-pane-sfx">⚡ SFX Pads (F1–F6)</button>
-        <button type="button" id="perf-tab-led" class="drawer-tab-btn" data-drawer-tab="perf-pane-led">💡 Chớp LED &amp; DMX</button>
-        <button type="button" id="perf-tab-fx" class="drawer-tab-btn" data-drawer-tab="perf-pane-fx">🎛 Live FX Rack</button>
-        <button type="button" id="left-tab-vj" class="drawer-tab-btn" data-drawer-tab="left-pane-vj">🎬 VJ Deck (3 Tầng)</button>
-        <button type="button" id="left-tab-overlays" class="drawer-tab-btn" data-drawer-tab="left-pane-overlays">📺 Overlays &amp; Stage</button>
+        <button type="button" id="perf-tab-sfx" class="drawer-tab-btn active" data-drawer-tab="perf-pane-sfx">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <span>SFX Pads (F1–F6)</span>
+        </button>
+        <button type="button" id="perf-tab-led" class="drawer-tab-btn" data-drawer-tab="perf-pane-led">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+          <span>Chớp LED &amp; DMX</span>
+        </button>
+        <button type="button" id="perf-tab-fx" class="drawer-tab-btn" data-drawer-tab="perf-pane-fx">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 12h4"/></svg>
+          <span>Live FX Rack</span>
+        </button>
+        <button type="button" id="left-tab-vj" class="drawer-tab-btn" data-drawer-tab="left-pane-vj">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 4v16"/></svg>
+          <span>VJ Deck (3 tầng)</span>
+        </button>
+        <button type="button" id="left-tab-overlays" class="drawer-tab-btn" data-drawer-tab="left-pane-overlays">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M6 14h8M8 21h8"/></svg>
+          <span>Overlays &amp; Stage</span>
+        </button>
       </div>
       <div class="fs-drawer-right">
-        <span class="drawer-kbd-hint">Ctrl+D</span>
-        <button type="button" id="btn-drawer-toggle" class="drawer-toggle-btn" title="Thu gọn / Mở rộng ngăn kéo (Ctrl+D)">▾ Thu gọn</button>
+        <kbd class="drawer-kbd-hint">Ctrl+D</kbd>
+        <button type="button" id="btn-drawer-toggle" class="drawer-toggle-btn" title="Thu gọn hoặc mở rộng ngăn kéo (Ctrl+D)">Thu gọn</button>
       </div>
     </div>
 
@@ -1160,12 +1338,12 @@
       <div id="perf-pane-sfx" class="drawer-pane active">
         <div class="sfx-panel-head">
           <div class="sfx-panel-title-group">
-            <span class="sfx-panel-title">BẢNG HIỆU ỨNG NHANH (SFX PAD)</span>
+            <span class="sfx-panel-title">Bảng hiệu ứng nhanh</span>
             <span id="sfx-hotkey-hint" class="lbl-muted">Phím tắt: F1 – F6</span>
           </div>
           <div class="sfx-panel-actions">
-            <button id="btn-stop-sfx" class="btn btn-sm" title="Ngắt mượt các tiếng hiệu ứng đang phát (như trống hồi)">⏹ Ngắt SFX</button>
-            <button id="btn-sfx-settings" class="btn btn-sm btn-fx edit-lockable" title="Cài đặt tệp âm thanh, tên và phím tắt cho cả 6 nút hiệu ứng">⚙ Cài đặt SFX</button>
+            <button id="btn-stop-sfx" class="btn btn-sm" title="Ngắt mượt các tiếng hiệu ứng đang phát">Ngắt SFX</button>
+            <button id="btn-sfx-settings" class="btn btn-sm btn-fx edit-lockable" title="Cài đặt âm thanh, tên và phím tắt cho 6 nút hiệu ứng">Cài đặt SFX</button>
           </div>
         </div>
         <div id="sfx-pads" class="sfx-square-grid"></div>
@@ -1178,7 +1356,6 @@
             <div id="led-quick-presets" class="led-presets-grid"></div>
             <div class="led-controls-strip">
               <div id="led-div-group" class="led-div-group" title="Tần suất chớp theo nhịp Beat">
-                <button class="btn btn-sm led-div-btn" data-div="0.25">¼x</button>
                 <button class="btn btn-sm led-div-btn" data-div="0.5">½x</button>
                 <button class="btn btn-sm led-div-btn active" data-div="1">1x</button>
                 <button class="btn btn-sm led-div-btn" data-div="2">2x</button>
@@ -1188,17 +1365,11 @@
                 <option value="off">Tắt chớp</option>
                 <option value="flash">Flash toàn màn</option>
                 <option value="wash">Wash sân khấu</option>
-                <option value="edge-chase">Chạy viền (Edge Chase)</option>
-                <option value="quadrant">Chớp 4 góc</option>
-                <option value="matrix-bars">Cột Matrix</option>
-                <option value="invert-hit">Âm bản (Invert Hit)</option>
-                <option value="blinder">Đèn Blinder</option>
+                <option value="edge-chase">Chạy viền</option>
               </select>
               <select id="led-quick-trigger" class="ctrl-select led-quick-sel" title="Dải kích hoạt nhịp">
                 <option value="beat">Theo Beat</option>
                 <option value="bass">Theo Bass</option>
-                <option value="mid">Theo Mid</option>
-                <option value="high">Theo High</option>
                 <option value="all">Toàn dải</option>
               </select>
             </div>
@@ -1206,77 +1377,65 @@
 
           <div class="led-drawer-col">
             <div class="led-momentary-grid">
-              <button id="btn-mom-flash" class="btn btn-mom btn-mom-flash" title="Đánh Flash tức thì (Phím G hoặc Shift+Space)">⚡ FLASH [G]</button>
-              <button id="btn-mom-strobe" class="btn btn-mom btn-mom-strobe" title="Giữ để chớp Strobe 16Hz liên tục (Giữ phím S)">💥 STROBE HOLD [S]</button>
-              <button id="btn-mom-invert" class="btn btn-mom btn-mom-invert" title="Giữ để đảo âm bản sân khấu">🔄 INVERT</button>
-              <button id="btn-mom-drop" class="btn btn-mom btn-mom-drop" title="Giữ để bung Drop Burst đa màu + viền">🔥 DROP BURST</button>
+              <button id="btn-mom-flash" class="btn btn-mom btn-mom-flash" title="Đánh Flash tức thì (Phím G hoặc Shift+Space)">Flash <kbd>G</kbd></button>
+              <button id="btn-mom-strobe" class="btn btn-mom btn-mom-strobe" title="Giữ để chớp Strobe 16Hz liên tục (Giữ phím S)">Strobe <kbd>S</kbd></button>
             </div>
             <div class="led-clock-bar">
-              <div class="beat-bar-dots" title="Nhịp 4 phách trong ô nhịp">
-                <span id="beat-dot-0" class="beat-dot">1</span>
-                <span id="beat-dot-1" class="beat-dot">2</span>
-                <span id="beat-dot-2" class="beat-dot">3</span>
-                <span id="beat-dot-3" class="beat-dot">4</span>
-              </div>
-              <button id="btn-perf-tap-bpm" class="btn btn-sm btn-fx">TAP [P]</button>
+              <button id="btn-perf-tap-bpm" class="btn btn-sm btn-fx">Tap <kbd>P</kbd></button>
               <label class="chk-inline">
                 <input type="checkbox" id="chk-auto-bpm">
                 <span>Auto-BPM</span>
               </label>
-              <div class="btn-row-tight">
-                <button id="btn-phase-nudge-back" class="btn btn-sm" title="Lùi pha beat -10ms">-10ms</button>
-                <button id="btn-phase-resync" class="btn btn-sm" title="Đặt lại phách 1 ngay lúc này">Sync</button>
-                <button id="btn-phase-nudge-fwd" class="btn btn-sm" title="Tới pha beat +10ms">+10ms</button>
-              </div>
+              <button id="btn-toggle-dmx-visualizer" class="btn btn-sm" title="Hiện hoặc ẩn sơ đồ 8 đèn Par DMX">Sơ đồ DMX</button>
             </div>
           </div>
         </div>
-        <div id="dmx-stage-visualizer" class="dmx-stage-visualizer" title="Mô phỏng 8 đèn Par LED DMX sân khấu theo thời gian thực"></div>
+        <div id="dmx-stage-visualizer" class="dmx-stage-visualizer hidden" title="Mô phỏng 8 đèn Par LED DMX sân khấu theo thời gian thực"></div>
       </div>
 
       <!-- TAB C: LIVE FX RACK (MASTER FX) -->
       <div id="perf-pane-fx" class="drawer-pane">
         <div class="mfx-head">
-          <span class="sfx-panel-title">MASTER LIVE FX RACK (TOÀN MÀN LED)</span>
-          <button id="btn-reset-master-fx" class="btn btn-sm">↺ Reset FX</button>
+          <span class="sfx-panel-title">Master Live FX Rack (Toàn màn LED)</span>
+          <button id="btn-reset-master-fx" class="btn btn-sm">Đặt lại FX</button>
         </div>
         <div class="mfx-grid">
           <label class="slider-item">
-            <span>Dimmer: <b id="mfx-dimmer-v">100</b>%</span>
+            <span>Dimmer: <b id="mfx-dimmer-v" class="mono-val">100</b>%</span>
             <input type="range" id="mfx-dimmer" min="0" max="100" value="100">
           </label>
           <label class="slider-item">
-            <span>Tương phản: <b id="mfx-contrast-v">100</b>%</span>
+            <span>Tương phản: <b id="mfx-contrast-v" class="mono-val">100</b>%</span>
             <input type="range" id="mfx-contrast" min="50" max="200" value="100">
           </label>
           <label class="slider-item">
-            <span>Bão hòa màu: <b id="mfx-saturate-v">100</b>%</span>
+            <span>Bão hòa màu: <b id="mfx-saturate-v" class="mono-val">100</b>%</span>
             <input type="range" id="mfx-saturate" min="0" max="250" value="100">
           </label>
           <label class="slider-item">
-            <span>Xoay màu Hue: <b id="mfx-hue-v">0</b>°</span>
+            <span>Xoay màu Hue: <b id="mfx-hue-v" class="mono-val">0</b>°</span>
             <input type="range" id="mfx-hue" min="-180" max="180" value="0">
           </label>
           <div class="mfx-slider-link">
             <label class="slider-item grow">
-              <span>RGB Split: <b id="mfx-rgbsplit-v">0</b></span>
+              <span>RGB Split: <b id="mfx-rgbsplit-v" class="mono-val">0</b></span>
               <input type="range" id="mfx-rgbsplit" min="0" max="40" value="0">
             </label>
             <label class="chk-inline"><input type="checkbox" id="mfx-rgb-beat"><span>Beat</span></label>
           </div>
           <div class="mfx-slider-link">
             <label class="slider-item grow">
-              <span>Glitch: <b id="mfx-glitch-v">0</b></span>
+              <span>Glitch: <b id="mfx-glitch-v" class="mono-val">0</b></span>
               <input type="range" id="mfx-glitch" min="0" max="100" value="0">
             </label>
             <label class="chk-inline"><input type="checkbox" id="mfx-glitch-beat"><span>Beat</span></label>
           </div>
           <label class="slider-item">
-            <span>Tối 4 góc (Vignette): <b id="mfx-vignette-v">0</b>%</span>
+            <span>Tối 4 góc (Vignette): <b id="mfx-vignette-v" class="mono-val">0</b>%</span>
             <input type="range" id="mfx-vignette" min="0" max="100" value="0">
           </label>
           <label class="slider-item">
-            <span>Pixelate: <b id="mfx-pixelate-v">0</b></span>
+            <span>Pixelate: <b id="mfx-pixelate-v" class="mono-val">0</b></span>
             <input type="range" id="mfx-pixelate" min="0" max="40" value="0">
           </label>
           <label class="field">
@@ -1299,7 +1458,7 @@
         </div>
       </div>
 
-      <!-- TAB D: RESOLUME 3-LAYER VJ DECK -->
+      <!-- TAB D: 3-LAYER VJ DECK -->
       <div id="left-pane-vj" class="drawer-pane">
         <div class="vj-topbar">
           <div id="vj-deck-tabs" class="vj-deck-tabs">
@@ -1308,28 +1467,28 @@
             <button id="vj-deck-btn-2" class="btn btn-sm vj-deck-btn" data-vj-deck="2">Deck C</button>
           </div>
           <div id="vj-col-fire-row" class="vj-col-fire-row">
-            <button id="vj-col-btn-0" class="btn btn-sm vj-col-btn" data-vj-col="0">▶ Cột 1</button>
-            <button id="vj-col-btn-1" class="btn btn-sm vj-col-btn" data-vj-col="1">▶ Cột 2</button>
-            <button id="vj-col-btn-2" class="btn btn-sm vj-col-btn" data-vj-col="2">▶ Cột 3</button>
-            <button id="vj-col-btn-3" class="btn btn-sm vj-col-btn" data-vj-col="3">▶ Cột 4</button>
+            <button id="vj-col-btn-0" class="btn btn-sm vj-col-btn" data-vj-col="0">Cột 1</button>
+            <button id="vj-col-btn-1" class="btn btn-sm vj-col-btn" data-vj-col="1">Cột 2</button>
+            <button id="vj-col-btn-2" class="btn btn-sm vj-col-btn" data-vj-col="2">Cột 3</button>
+            <button id="vj-col-btn-3" class="btn btn-sm vj-col-btn" data-vj-col="3">Cột 4</button>
           </div>
           <button id="btn-vj-clear-all" class="btn btn-sm btn-danger-soft" title="Tắt hết tất cả clip trên 3 layer VJ">Tắt hết layer</button>
         </div>
         <div id="vj-layers-host" class="vj-layers-host"></div>
       </div>
 
-      <!-- TAB E: VMIX 4 OVERLAYS & TIN NHẮN STAGE DISPLAY -->
+      <!-- TAB E: 4 OVERLAYS & TIN NHẮN STAGE DISPLAY -->
       <div id="left-pane-overlays" class="drawer-pane">
         <div class="overlays-scroll">
           <!-- Tin nhắn gửi MC / Stage Display -->
           <div class="ov-card ov-stage-card">
             <div class="ov-card-head">
-              <span class="ov-card-title">📢 Tin nhắn gửi MC / Stage Display</span>
-              <button id="btn-stage-msg-clear" class="btn btn-sm">Xóa nhanh</button>
+              <span class="ov-card-title">Tin nhắn gửi MC / Stage Display</span>
+              <button id="btn-stage-msg-clear" class="btn btn-sm">Xóa</button>
             </div>
-            <textarea id="stage-msg-input" rows="2" placeholder="Ví dụ: MC kéo dài 2 phút chờ khách VIP vào chỗ..."></textarea>
+            <textarea id="stage-msg-input" rows="2" placeholder="Lời nhắc gửi lên màn Stage của MC"></textarea>
             <div class="ov-row-actions">
-              <span class="lbl-muted">Đồng bộ lên màn Stage &amp; /stage LAN</span>
+              <span class="lbl-muted">Đồng bộ màn Stage và /stage LAN</span>
               <button id="btn-stage-msg-send" class="btn btn-sm btn-fx">Gửi Stage</button>
             </div>
           </div>
@@ -1337,14 +1496,14 @@
           <!-- OV1: Lower Third -->
           <div class="ov-card">
             <label class="switch-row">
-              <span class="ov-card-title">OV1 · Bảng tên Lower Third</span>
+              <span class="ov-card-title">OV1 · Lower Third</span>
               <span class="switch-ui">
                 <input type="checkbox" id="ov1-active">
                 <span class="switch-slider"></span>
               </span>
             </label>
-            <input type="text" id="ov1-title" placeholder="Tiêu đề chính (VD: Ông Nguyễn Văn A)">
-            <input type="text" id="ov1-subtitle" placeholder="Chức danh / phụ đề (VD: Tổng Giám Đốc)">
+            <input type="text" id="ov1-title" placeholder="Tiêu đề chính">
+            <input type="text" id="ov1-subtitle" placeholder="Chức danh / phụ đề">
             <div class="form-grid-2">
               <label class="field">
                 <span>Giao diện</span>
@@ -1365,10 +1524,10 @@
               </label>
               <label class="field">
                 <span>Màu nhấn</span>
-                <input type="color" id="ov1-accent" value="#f0008c">
+                <input type="color" id="ov1-accent" value="#e09124">
               </label>
               <label class="field">
-                <span>Tự ẩn (giây, 0=tắt)</span>
+                <span>Tự ẩn (giây, 0 = tắt)</span>
                 <input type="number" id="ov1-autohide" min="0" max="120" step="1" value="0">
               </label>
             </div>
@@ -1377,7 +1536,7 @@
           <!-- OV2: Corner Logo -->
           <div class="ov-card">
             <label class="switch-row">
-              <span class="ov-card-title">OV2 · Logo Góc Màn Hình</span>
+              <span class="ov-card-title">OV2 · Logo góc</span>
               <span class="switch-ui">
                 <input type="checkbox" id="ov2-active">
                 <span class="switch-slider"></span>
@@ -1399,15 +1558,15 @@
                 </select>
               </label>
               <label class="slider-item">
-                <span>Kích cỡ: <b id="ov2-scale-v">14</b>%</span>
+                <span>Kích cỡ: <b id="ov2-scale-v" class="mono-val">14</b>%</span>
                 <input type="range" id="ov2-scale" min="4" max="40" value="14">
               </label>
               <label class="slider-item">
-                <span>Độ mờ: <b id="ov2-opacity-v">90</b>%</span>
+                <span>Độ mờ: <b id="ov2-opacity-v" class="mono-val">90</b>%</span>
                 <input type="range" id="ov2-opacity" min="10" max="100" value="90">
               </label>
               <label class="slider-item">
-                <span>Canh lề: <b id="ov2-margin-v">28</b>px</span>
+                <span>Canh lề: <b id="ov2-margin-v" class="mono-val">28</b>px</span>
                 <input type="range" id="ov2-margin" min="0" max="120" value="28">
               </label>
             </div>
@@ -1425,9 +1584,9 @@
             <div class="ov-timer-bar">
               <span id="ov3-timer-preview" class="mono-val ov-timer-readout">05:00</span>
               <div class="btn-row-tight">
-                <button id="btn-ov3-start" class="btn btn-sm btn-emerald">▶ Chạy</button>
-                <button id="btn-ov3-pause" class="btn btn-sm">⏸ Tạm dừng</button>
-                <button id="btn-ov3-reset" class="btn btn-sm">↺ Đặt lại</button>
+                <button id="btn-ov3-start" class="btn btn-sm btn-emerald">Chạy</button>
+                <button id="btn-ov3-pause" class="btn btn-sm">Tạm dừng</button>
+                <button id="btn-ov3-reset" class="btn btn-sm">Đặt lại</button>
               </div>
             </div>
             <div class="form-grid-2">
@@ -1449,7 +1608,7 @@
               </label>
               <label class="field">
                 <span>Nhãn hiển thị</span>
-                <input type="text" id="ov3-label" value="ĐẾM NGƯỢC">
+                <input type="text" id="ov3-label" value="Đếm ngược">
               </label>
               <label class="field">
                 <span>Vị trí</span>
@@ -1462,11 +1621,11 @@
                 </select>
               </label>
               <label class="field">
-                <span>Cảnh báo đỏ (&lt; giây)</span>
+                <span>Cảnh báo (&lt; giây)</span>
                 <input type="number" id="ov3-warn" min="0" max="600" value="30">
               </label>
               <label class="slider-item">
-                <span>Cỡ chữ: <b id="ov3-size-v">46</b>px</span>
+                <span>Cỡ chữ: <b id="ov3-size-v" class="mono-val">46</b>px</span>
                 <input type="range" id="ov3-size" min="20" max="120" value="46">
               </label>
               <label class="field">
@@ -1479,13 +1638,13 @@
           <!-- OV4: Marquee Ticker -->
           <div class="ov-card">
             <label class="switch-row">
-              <span class="ov-card-title">OV4 · Chữ chạy chân màn (Ticker)</span>
+              <span class="ov-card-title">OV4 · Chữ chạy (Ticker)</span>
               <span class="switch-ui">
                 <input type="checkbox" id="ov4-active">
                 <span class="switch-slider"></span>
               </span>
             </label>
-            <textarea id="ov4-text" rows="2" placeholder="Nhập thông báo chạy ngang liên tục..."></textarea>
+            <textarea id="ov4-text" rows="2" placeholder="Nội dung chữ chạy ngang"></textarea>
             <div class="form-grid-2">
               <label class="field">
                 <span>Vị trí</span>
@@ -1495,15 +1654,15 @@
                 </select>
               </label>
               <label class="slider-item">
-                <span>Tốc độ: <b id="ov4-speed-v">85</b></span>
+                <span>Tốc độ: <b id="ov4-speed-v" class="mono-val">85</b></span>
                 <input type="range" id="ov4-speed" min="20" max="300" value="85">
               </label>
               <label class="slider-item">
-                <span>Cỡ chữ: <b id="ov4-size-v">28</b>px</span>
+                <span>Cỡ chữ: <b id="ov4-size-v" class="mono-val">28</b>px</span>
                 <input type="range" id="ov4-size" min="16" max="80" value="28">
               </label>
               <label class="slider-item">
-                <span>Nền mờ: <b id="ov4-bgopacity-v">82</b>%</span>
+                <span>Nền mờ: <b id="ov4-bgopacity-v" class="mono-val">82</b>%</span>
                 <input type="range" id="ov4-bgopacity" min="0" max="100" value="82">
               </label>
               <label class="field">
@@ -1512,7 +1671,7 @@
               </label>
               <label class="field">
                 <span>Màu nền</span>
-                <input type="color" id="ov4-bgcolor" value="#08101c">
+                <input type="color" id="ov4-bgcolor" value="#141415">
               </label>
             </div>
           </div>
@@ -1522,7 +1681,7 @@
   </section>
   </div>
 
-  <!-- HỘP THOẠI CẤU HÌNH CLIP VJ (KHÔNG DÙNG window.prompt) -->
+  <!-- HỘP THOẠI CẤU HÌNH CLIP VJ -->
   <div id="vj-clip-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="width:min(520px,92vw)">
       <div class="modal-head">
@@ -1532,24 +1691,24 @@
       <div class="modal-body">
         <label class="field">
           <span>Tên hiển thị ô Clip</span>
-          <input type="text" id="vj-clip-name" placeholder="Ví dụ: Laser Drop">
+          <input type="text" id="vj-clip-name" placeholder="Tên ô Clip">
         </label>
         <label class="field">
           <span>Loại nội dung</span>
           <select id="vj-clip-kind">
-            <option value="empty">Ô trống (Empty)</option>
-            <option value="image">Ảnh (Image)</option>
+            <option value="empty">Ô trống</option>
+            <option value="image">Ảnh</option>
             <option value="video">Video (MP4 / WEBM)</option>
-            <option value="generator">Đồ họa VJ tự tạo (Generator)</option>
+            <option value="generator">Đồ họa VJ tự tạo</option>
             <option value="camera">Camera trực tiếp / Capture</option>
           </select>
         </label>
 
         <div id="vj-clip-media-row" class="field">
-          <span>File Ảnh / Video</span>
+          <span>Tệp ảnh / video</span>
           <div class="popover-row">
-            <input type="text" id="vj-clip-path" class="grow" readonly placeholder="Chưa chọn file...">
-            <button id="btn-vj-clip-pick" class="btn btn-sm btn-fx">Chọn file</button>
+            <input type="text" id="vj-clip-path" class="grow" readonly placeholder="Chưa chọn tệp">
+            <button id="btn-vj-clip-pick" class="btn btn-sm btn-fx">Chọn tệp</button>
             <button id="btn-vj-clip-clear-file" class="btn btn-sm">Xóa</button>
           </div>
         </div>
@@ -1577,10 +1736,10 @@
         <div class="form-grid-2">
           <label class="field">
             <span>Màu chủ đạo (Tint)</span>
-            <input type="color" id="vj-clip-color" value="#00d2ff">
+            <input type="color" id="vj-clip-color" value="#e09124">
           </label>
           <label class="slider-item">
-            <span>Tốc độ phát: <b id="vj-clip-speed-v">1.0</b>x</span>
+            <span>Tốc độ phát: <b id="vj-clip-speed-v" class="mono-val">1.0</b>x</span>
             <input type="range" id="vj-clip-speed" min="0.25" max="3" step="0.05" value="1">
           </label>
         </div>
@@ -1603,7 +1762,7 @@
 
         <div class="ov-row-actions">
           <button id="btn-vj-clip-clear-slot" class="btn btn-sm btn-danger-soft">Xóa sạch ô này</button>
-          <button id="btn-vj-clip-save" class="btn btn-sm btn-emerald">Lưu cấu hình Clip</button>
+          <button id="btn-vj-clip-save" class="btn btn-sm btn-emerald">Lưu cấu hình</button>
         </div>
       </div>
     </div>
@@ -1613,7 +1772,7 @@
   <div id="dmx-osc-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="width:min(780px,95vw)">
       <div class="modal-head">
-        <h3>Mạng DMX Art-Net / sACN &amp; Điều khiển OSC</h3>
+        <h3>Mạng DMX Art-Net / sACN và điều khiển OSC</h3>
         <button id="btn-close-dmx-modal" class="btn btn-sm">Đóng</button>
       </div>
       <div class="modal-body">
@@ -1646,11 +1805,11 @@
               <input type="number" id="dmx-universe" min="0" max="63999" value="0">
             </label>
             <label class="slider-item">
-              <span>Tốc độ gửi: <b id="dmx-fps-v">35</b> FPS</span>
+              <span>Tốc độ gửi: <b id="dmx-fps-v" class="mono-val">35</b> FPS</span>
               <input type="range" id="dmx-fps" min="5" max="44" value="35">
             </label>
             <label class="slider-item">
-              <span>Master Dimmer: <b id="dmx-master-dimmer-v">100</b>%</span>
+              <span>Master Dimmer: <b id="dmx-master-dimmer-v" class="mono-val">100</b>%</span>
               <input type="range" id="dmx-master-dimmer" min="0" max="100" value="100">
             </label>
           </div>
@@ -1661,13 +1820,13 @@
               <span class="switch-slider"></span>
             </span>
           </label>
-          <div id="dmx-status-detail" class="lbl-muted">Trạng thái: Đang tắt.</div>
+          <div id="dmx-status-detail" class="lbl-muted">Trạng thái: Đang tắt</div>
 
           <div class="fx-inner-divider"></div>
           <div class="modal-head" style="padding:0;border:0;margin-bottom:4px">
             <h4>Danh sách đèn DMX Patch (3–6 kênh)</h4>
             <div class="btn-row-tight">
-              <button id="btn-dmx-add-fixture" class="btn btn-sm btn-fx">+ Thêm đèn</button>
+              <button id="btn-dmx-add-fixture" class="btn btn-sm btn-fx">Thêm đèn</button>
               <button id="btn-dmx-reset-fixtures" class="btn btn-sm">Mặc định 8 đèn</button>
             </div>
           </div>
@@ -1686,9 +1845,9 @@
             <label class="inline-num">Cổng UDP OSC:
               <input type="number" id="osc-port" min="1024" max="65535" value="9000" style="width:88px">
             </label>
-            <span id="osc-status-detail" class="lbl-muted grow">Đang tắt.</span>
+            <span id="osc-status-detail" class="lbl-muted grow">Đang tắt</span>
           </div>
-          <div id="osc-last-msg" class="lbl-muted">Chưa nhận gói tin OSC nào.</div>
+          <div id="osc-last-msg" class="lbl-muted">Chưa nhận gói tin OSC nào</div>
           <div class="osc-cheatsheet">
             <code>/er/go</code> <code>/er/back</code> <code>/er/blackout</code> <code>/er/stop</code>
             <code>/er/tbar &lt;0..1&gt;</code> <code>/er/ov1..4</code> <code>/er/flash</code>
@@ -1700,62 +1859,62 @@
     </div>
   </div>
 
-  <!-- HỘP THOẠI CẮT KHUNG & KEYSTONE LED + STAGE DISPLAY (FREESHOW) -->
+  <!-- HỘP THOẠI CẮT KHUNG & KEYSTONE LED + STAGE DISPLAY -->
   <div id="mapping-stage-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="width:min(740px,95vw)">
       <div class="modal-head">
-        <h3>Cắt khung &amp; Keystone LED + Cửa sổ Stage Display</h3>
+        <h3>Cắt khung, Keystone LED và Stage Display</h3>
         <button id="btn-close-mapping-modal" class="btn btn-sm">Đóng</button>
       </div>
       <div class="modal-body">
         <div class="tool-section">
           <div class="modal-head" style="padding:0;border:0;margin-bottom:4px">
-            <h4>1. Cắt khung, Dịch chuyển &amp; Keystone màn hình LED (Output Mapping)</h4>
-            <button id="btn-reset-mapping" class="btn btn-sm">↺ Đặt lại gốc</button>
+            <h4>1. Cắt khung, dịch chuyển và Keystone màn hình LED</h4>
+            <button id="btn-reset-mapping" class="btn btn-sm">Đặt lại gốc</button>
           </div>
           <div class="fx-sliders-grid-2">
             <label class="slider-item">
-              <span>Cắt mép trên (Crop Top): <b id="map-crop-top-v">0</b>%</span>
+              <span>Cắt mép trên: <b id="map-crop-top-v" class="mono-val">0</b>%</span>
               <input type="range" id="map-crop-top" min="0" max="45" step="0.5" value="0">
             </label>
             <label class="slider-item">
-              <span>Cắt mép dưới (Crop Bottom): <b id="map-crop-bottom-v">0</b>%</span>
+              <span>Cắt mép dưới: <b id="map-crop-bottom-v" class="mono-val">0</b>%</span>
               <input type="range" id="map-crop-bottom" min="0" max="45" step="0.5" value="0">
             </label>
             <label class="slider-item">
-              <span>Cắt mép trái (Crop Left): <b id="map-crop-left-v">0</b>%</span>
+              <span>Cắt mép trái: <b id="map-crop-left-v" class="mono-val">0</b>%</span>
               <input type="range" id="map-crop-left" min="0" max="45" step="0.5" value="0">
             </label>
             <label class="slider-item">
-              <span>Cắt mép phải (Crop Right): <b id="map-crop-right-v">0</b>%</span>
+              <span>Cắt mép phải: <b id="map-crop-right-v" class="mono-val">0</b>%</span>
               <input type="range" id="map-crop-right" min="0" max="45" step="0.5" value="0">
             </label>
             <label class="slider-item">
-              <span>Dịch ngang (Offset X): <b id="map-offset-x-v">0</b> px</span>
+              <span>Dịch ngang (Offset X): <b id="map-offset-x-v" class="mono-val">0</b> px</span>
               <input type="range" id="map-offset-x" min="-400" max="400" step="2" value="0">
             </label>
             <label class="slider-item">
-              <span>Dịch dọc (Offset Y): <b id="map-offset-y-v">0</b> px</span>
+              <span>Dịch dọc (Offset Y): <b id="map-offset-y-v" class="mono-val">0</b> px</span>
               <input type="range" id="map-offset-y" min="-400" max="400" step="2" value="0">
             </label>
             <label class="slider-item">
-              <span>Co giãn ngang (Scale X): <b id="map-scale-x-v">100</b>%</span>
+              <span>Co giãn ngang (Scale X): <b id="map-scale-x-v" class="mono-val">100</b>%</span>
               <input type="range" id="map-scale-x" min="20" max="200" step="1" value="100">
             </label>
             <label class="slider-item">
-              <span>Co giãn dọc (Scale Y): <b id="map-scale-y-v">100</b>%</span>
+              <span>Co giãn dọc (Scale Y): <b id="map-scale-y-v" class="mono-val">100</b>%</span>
               <input type="range" id="map-scale-y" min="20" max="200" step="1" value="100">
             </label>
             <label class="slider-item">
-              <span>Keystone nghiêng X: <b id="map-rotate-x-v">0</b>°</span>
+              <span>Keystone nghiêng X: <b id="map-rotate-x-v" class="mono-val">0</b>°</span>
               <input type="range" id="map-rotate-x" min="-35" max="35" step="0.5" value="0">
             </label>
             <label class="slider-item">
-              <span>Keystone nghiêng Y: <b id="map-rotate-y-v">0</b>°</span>
+              <span>Keystone nghiêng Y: <b id="map-rotate-y-v" class="mono-val">0</b>°</span>
               <input type="range" id="map-rotate-y" min="-35" max="35" step="0.5" value="0">
             </label>
             <label class="slider-item" style="grid-column: span 2">
-              <span>Độ tụ phối cảnh (Perspective): <b id="map-perspective-v">1200</b> px</span>
+              <span>Độ tụ phối cảnh (Perspective): <b id="map-perspective-v" class="mono-val">1200</b> px</span>
               <input type="range" id="map-perspective" min="300" max="3000" step="50" value="1200">
             </label>
           </div>
@@ -1778,12 +1937,12 @@
         </div>
 
         <div class="tool-section">
-          <h4>2. Cửa sổ Stage Display cho MC / Ban nhạc (FreeShow Confidence Monitor)</h4>
+          <h4>2. Cửa sổ Stage Display cho MC / Ban nhạc</h4>
           <div class="popover-row">
             <select id="stage-display-select" class="ctrl-select grow"></select>
             <button id="btn-toggle-stage" class="btn btn-sm btn-emerald">Mở Stage Display</button>
           </div>
-          <div id="stage-modal-status" class="lbl-muted">Stage Display đang tắt.</div>
+          <div id="stage-modal-status" class="lbl-muted">Stage Display đang tắt</div>
         </div>
       </div>
     </div>
@@ -1793,13 +1952,13 @@
   <div id="tools-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="width:min(760px,94vw)">
       <div class="modal-head">
-        <h3>Công cụ Sự kiện &amp; Cài đặt mở rộng</h3>
+        <h3>Công cụ sự kiện và cài đặt mở rộng</h3>
         <button id="btn-close-tools" class="btn btn-sm">Đóng</button>
       </div>
       <div class="modal-body">
         <div class="tool-section">
           <label class="switch-row">
-            <h4>1. Điều khiển từ xa qua Wi-Fi / LAN &amp; Web Stage (/stage)</h4>
+            <h4>1. Điều khiển từ xa qua Wi-Fi / LAN và Web Stage (/stage)</h4>
             <span class="switch-ui">
               <input type="checkbox" id="remote-enable">
               <span class="switch-slider"></span>
@@ -1813,20 +1972,20 @@
               <button id="btn-apply-remote" class="btn btn-sm btn-emerald">Cập nhật PIN</button>
             </div>
           </div>
-          <div id="remote-info" class="lbl-muted">Đang tắt. Gạt nút bật để lấy địa chỉ truy cập trên điện thoại cùng Wi-Fi.</div>
+          <div id="remote-info" class="lbl-muted">Đang tắt — bật để lấy địa chỉ truy cập trên điện thoại cùng Wi-Fi</div>
         </div>
 
         <div class="tool-section">
-          <h4>2. Gán phím / Fader MIDI ngoài (bộ điều khiển MIDI)</h4>
-          <div id="midi-status" class="lbl-muted">Đang kiểm tra MIDI...</div>
+          <h4>2. Gán phím / Fader MIDI ngoài</h4>
+          <div id="midi-status" class="lbl-muted">Đang kiểm tra MIDI</div>
           <div class="midi-learn-row">
             <button class="btn btn-sm" data-midi-learn="go">GO (<span id="midi-lbl-go">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="blackout">ĐEN MÀN (<span id="midi-lbl-blackout">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="stopAll">DỪNG (<span id="midi-lbl-stopAll">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="fadeMusic">TẮT NHẠC (<span id="midi-lbl-fadeMusic">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="tapBpm">TAP BPM (<span id="midi-lbl-tapBpm">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="flashHit">FLASH (<span id="midi-lbl-flashHit">Chưa gán</span>)</button>
-            <button class="btn btn-sm" data-midi-learn="strobeHold">STROBE HOLD (<span id="midi-lbl-strobeHold">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="blackout">Đen màn (<span id="midi-lbl-blackout">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="stopAll">Dừng (<span id="midi-lbl-stopAll">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="fadeMusic">Tắt nhạc (<span id="midi-lbl-fadeMusic">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="tapBpm">Tap BPM (<span id="midi-lbl-tapBpm">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="flashHit">Flash (<span id="midi-lbl-flashHit">Chưa gán</span>)</button>
+            <button class="btn btn-sm" data-midi-learn="strobeHold">Strobe Hold (<span id="midi-lbl-strobeHold">Chưa gán</span>)</button>
             <button class="btn btn-sm" data-midi-learn="ov1">OV1 (<span id="midi-lbl-ov1">Chưa gán</span>)</button>
             <button class="btn btn-sm" data-midi-learn="ov2">OV2 (<span id="midi-lbl-ov2">Chưa gán</span>)</button>
             <button class="btn btn-sm" data-midi-learn="ov3">OV3 (<span id="midi-lbl-ov3">Chưa gán</span>)</button>
@@ -1847,7 +2006,7 @@
             <h4>3. Nhật ký chạy show</h4>
             <button id="btn-open-log-folder" class="btn btn-sm">Mở thư mục log</button>
           </div>
-          <pre id="show-log-box" class="log-box">Chưa có nhật ký.</pre>
+          <pre id="show-log-box" class="log-box">Chưa có nhật ký</pre>
         </div>
       </div>
     </div>
@@ -1857,7 +2016,7 @@
   <div id="preflight-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Kiểm tra trước giờ G (Pre-flight check)</h3>
+        <h3>Kiểm tra trước giờ chạy (Pre-flight)</h3>
         <button id="btn-close-preflight" class="btn btn-sm">Đóng</button>
       </div>
       <div id="preflight-body" class="modal-body"></div>
@@ -1868,12 +2027,12 @@
   <div id="sfx-settings-modal" class="modal-backdrop hidden">
     <div class="modal-card" style="width:min(820px,95vw)">
       <div class="modal-head">
-        <h3>⚙ Cài đặt Bảng 6 Nút Hiệu Ứng Nhanh (SFX Pads)</h3>
+        <h3>Cài đặt 6 nút hiệu ứng nhanh (SFX Pads)</h3>
         <button id="btn-close-sfx-settings" class="btn btn-sm">Đóng</button>
       </div>
       <div class="modal-body">
         <div class="lbl-muted">
-          Đặt tên hiển thị, gán <b>Phím tắt bàn phím</b> (ví dụ <b>F1</b> = Vỗ tay, <b>F2</b> = Thổi kèn...) và chọn tệp âm thanh cho từng nút. Bấm <b>Esc</b> nếu muốn hủy lúc đang gán phím.
+          Đặt tên hiển thị, gán phím tắt bàn phím (F1–F12) và chọn tệp âm thanh cho từng nút. Bấm Esc để hủy khi đang gán phím.
         </div>
         <div id="sfx-settings-list" class="sfx-settings-list"></div>
       </div>
@@ -1884,15 +2043,15 @@
   <div id="help-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Phím tắt &amp; Hướng dẫn nhanh — EVENT RUNNER v3.0 PRO</h3>
+        <h3>Phím tắt và hướng dẫn sử dụng</h3>
         <button id="btn-close-help" class="btn btn-sm">Đóng</button>
       </div>
       <div class="modal-body">
         <div class="tool-section">
-          <h4>Thao tác trên Danh sách Cue &amp; VJ Deck</h4>
-          <div class="lbl-muted">• <b>Click đơn</b> vào thẻ Cue: Chọn làm Cue KẾ TIẾP · <b>Nháy đúp</b>: Phát ngay Cue đó.</div>
-          <div class="lbl-muted">• <b>VJ Deck</b>: Bấm ô Clip để phát trên Layer 1–3; bấm Cột 1–4 để kích cả cột; chuột phải / nút ⚙ để chọn file, Generator hoặc Camera.</div>
-          <div class="lbl-muted">• <b>Thanh T-Bar</b>: Kéo thủ công để chuyển cảnh mượt; chạm 100% sẽ chốt Cue mới sang LIVE.</div>
+          <h4>Thao tác trên Danh sách Cue và VJ Deck</h4>
+          <div class="lbl-muted">Click đơn vào thẻ Cue để chọn Kế tiếp · Nháy đúp để phát ngay Cue đó</div>
+          <div class="lbl-muted">VJ Deck: bấm ô Clip để phát trên Layer 1–3; bấm Cột 1–4 để kích cả cột; chuột phải để chọn tệp, Generator hoặc Camera</div>
+          <div class="lbl-muted">Thanh T-Bar: kéo thủ công để chuyển cảnh mượt; chạm 100% sẽ chốt Cue mới sang Đang chạy</div>
         </div>
         <div class="tool-section">
           <h4>Phím tắt Bàn phím v3.0 Pro</h4>
@@ -1905,9 +2064,9 @@
           <div class="lbl-muted">• <b>F1–F6</b>: Phát nhanh 6 nút SFX · <b>Ctrl+S / Ctrl+O / Ctrl+Z / Ctrl+Y</b>: Lưu / Mở / Hoàn tác</div>
         </div>
         <div class="tool-section">
-          <h4>Stage Display, DMX &amp; OSC</h4>
-          <div class="lbl-muted">• <b>Stage Display</b>: Mở cửa sổ riêng cho MC/Ban nhạc hoặc truy cập <code>/stage</code> qua Wi-Fi LAN.</div>
-          <div class="lbl-muted">• <b>DMX Art-Net / sACN &amp; OSC</b>: Cấu hình trong menu <b>Tùy chọn</b>; nhận MIDI Clock (0xF8) tự động đồng bộ BPM.</div>
+          <h4>Stage Display, DMX và OSC</h4>
+          <div class="lbl-muted">Stage Display: mở cửa sổ riêng cho MC/Ban nhạc hoặc truy cập <code>/stage</code> qua Wi-Fi LAN</div>
+          <div class="lbl-muted">DMX Art-Net / sACN và OSC: cấu hình trong Tùy chọn; nhận MIDI Clock (0xF8) tự động đồng bộ BPM</div>
         </div>
       </div>
     </div>
@@ -1920,6 +2079,7 @@
   <script src="src/control/overlays-ui.js"></script>
   <script src="src/control/led-dmx-ui.js"></script>
   <script src="src/control/tracklist-ui.js"></script>
+  <script src="src/control/perf-led-music.js"></script>
   <script src="src/control/control-app.js"></script>
 </body>
 </html>

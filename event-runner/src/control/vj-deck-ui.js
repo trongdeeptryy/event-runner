@@ -205,7 +205,7 @@
 
     async openClipModal(deckIdx, layerIdx, colIdx) {
       if (this.deps.isShowMode()) {
-        this.deps.showBanner('Đang khóa kịch bản ở CHẾ ĐỘ SHOW — chuyển sang BIÊN TẬP để chỉnh ô Clip.');
+        this.deps.showBanner('Đang khóa kịch bản ở chế độ Chạy show — chuyển sang Biên tập để chỉnh ô Clip');
         return;
       }
       const deckState = this.getDeckState();
@@ -417,7 +417,7 @@
 
         const reactBtn = document.createElement('button');
         reactBtn.className = 'vj-flag-btn is-on-react' + (layer.audioReact ? ' active' : '');
-        reactBtn.textContent = '♪';
+        reactBtn.textContent = 'A';
         reactBtn.title = 'Audio-React (Nhún độ sáng & kích thước theo nhạc)';
         reactBtn.addEventListener('click', () => {
           layer.audioReact = !layer.audioReact;
@@ -450,7 +450,7 @@
 
         const ejectBtn = document.createElement('button');
         ejectBtn.className = 'vj-flag-btn';
-        ejectBtn.textContent = '⏏';
+        ejectBtn.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 17h14M12 5l7 8H5z"/></svg>';
         ejectBtn.title = 'Eject — Dừng & đẩy clip khỏi Layer';
         ejectBtn.addEventListener('click', () => this.ejectLayer(layerIdx));
 
@@ -554,7 +554,7 @@
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'vj-clip-edit';
-          editBtn.textContent = '⚙';
+          editBtn.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
           editBtn.title = 'Cấu hình ô Clip';
           editBtn.disabled = isLocked;
           editBtn.addEventListener('click', (e) => {

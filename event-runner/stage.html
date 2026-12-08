@@ -3,50 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';">
-  <title>EVENT RUNNER — Stage Display</title>
+  <title>Event Runner — Stage Display</title>
   <link rel="stylesheet" href="src/styles/stage.css">
 </head>
 <body>
   <div id="stage-shell">
-    <!-- Thanh đồng hồ trên cùng: Giờ hiện tại & Đồng hồ đếm sự kiện -->
+    <!-- Thanh đồng hồ trên cùng: Giờ hệ thống và Đồng hồ sự kiện -->
     <header class="stage-header">
       <div class="clock-block">
-        <div class="block-label">GIỜ HỆ THỐNG</div>
+        <div class="block-label">Giờ hệ thống</div>
         <div id="wall-clock" class="clock-digits">--:--:--</div>
         <div id="wall-date" class="wall-date"></div>
       </div>
 
       <div class="status-center">
-        <div class="brand-badge">STAGE DISPLAY</div>
-        <div id="stage-blackout-badge" class="blackout-badge hidden">ĐANG ĐEN MÀN LED</div>
+        <div class="brand-badge">Màn hình sân khấu</div>
+        <div id="stage-blackout-badge" class="blackout-badge hidden">Đang đen màn LED</div>
       </div>
 
       <div class="timer-block">
-        <div id="timer-label" class="block-label">ĐỒNG HỒ SỰ KIỆN</div>
+        <div id="timer-label" class="block-label">Đồng hồ sự kiện</div>
         <div id="event-timer" class="timer-digits">--:--</div>
       </div>
     </header>
 
-    <!-- Biểu ngữ tin nhắn khẩn từ kỹ thuật viên gửi MC / Sân khấu -->
+    <!-- Biểu ngữ tin nhắn gửi MC / Sân khấu -->
     <section id="stage-message-banner" class="message-banner hidden" aria-live="assertive">
-      <div class="message-tag">TIN NHẮN SÂN KHẤU</div>
+      <div class="message-tag">Tin nhắn điều hành</div>
       <div id="stage-message-text" class="message-text"></div>
     </section>
 
-    <!-- Khu vực nội dung chính: Cue đang chạy + Ghi chú MC + Cue kế tiếp -->
+    <!-- Nội dung chính: Cue đang chạy, Ghi chú MC và Cue kế tiếp -->
     <main class="stage-main">
       <section class="panel-live">
         <div class="panel-header-row">
-          <span class="pill-live">ĐANG CHẠY (LIVE)</span>
+          <span class="pill-live"><span class="tally-dot"></span>Đang chạy</span>
           <span id="live-cue-sub" class="live-sub"></span>
         </div>
         <h1 id="live-cue-title" class="live-title">Chưa phát</h1>
-        <div class="note-divider">GHI CHÚ DIỄN GIẢ / KỸ THUẬT</div>
-        <div id="stage-note" class="stage-note is-empty">Chưa có ghi chú cho Cue hiện tại</div>
+        <div class="note-divider">Ghi chú diễn giả và kỹ thuật</div>
+        <div id="stage-note" class="stage-note is-empty">Chưa có ghi chú cho cue hiện tại</div>
       </section>
 
       <aside class="panel-next">
-        <div class="pill-next">KẾ TIẾP (NEXT)</div>
+        <div class="pill-next"><span class="tally-dot"></span>Kế tiếp</div>
         <h2 id="next-cue-title" class="next-title">Trống</h2>
         <div id="next-cue-note" class="next-note hidden"></div>
       </aside>
@@ -55,7 +55,7 @@
     <!-- Thanh nhịp Beat / BPM dưới cùng -->
     <footer class="stage-footer">
       <div class="bpm-meta">
-        <span class="bpm-label">NHỊP BEAT</span>
+        <span class="bpm-label">Nhịp beat</span>
         <span id="bpm-value" class="bpm-value">120 BPM</span>
       </div>
       <div class="beat-dots" aria-label="Nhịp 4 phách">

@@ -178,7 +178,8 @@
       const el = $('ov3-timer-preview');
       if (el) {
         el.textContent = td.text;
-        el.style.color = td.urgent ? '#EF4444' : 'var(--cyber)';
+        el.classList.toggle('is-urgent', Boolean(td.urgent));
+        el.style.color = '';
       }
       return td;
     }

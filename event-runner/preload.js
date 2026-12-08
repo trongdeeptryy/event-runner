@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('api', {
   sendToLed: (cmd) => ipcRenderer.send('out', cmd),
   notifyLedReady: () => ipcRenderer.send('led-ready'),
   notifyLedMediaError: (payload) => ipcRenderer.send('led-media-error', payload),
+  transcodeVideo: (payload) => ipcRenderer.invoke('media:transcodeVideo', payload),
   notifyLedVideoBeat: (payload) => ipcRenderer.send('led-video-beat', payload),
   notifyLedVideoTelemetry: (payload) => ipcRenderer.send('led-video-telemetry', payload),
   reportRendererError: (payload) => ipcRenderer.send('renderer-error', payload),

@@ -1782,14 +1782,49 @@
       destroyed: false
     };
 
-    const onVideoError = () => {
-      if (!destroyed && !options.isTbar) {
+    let transcodeAttempted = false;
+    const tryAutoTranscode = (fallbackMessage) => {
+      if (destroyed || options.isTbar) return;
+      if (transcodeAttempted || typeof window.api.transcodeVideo !== 'function') {
         window.api.notifyLedMediaError({
           cueId: cue.id,
           path: cue.vis,
-          message: 'File này không phát được, hãy chuyển sang MP4 H.264'
+          message: fallbackMessage
         });
+        return;
       }
+      transcodeAttempted = true;
+      window.api.transcodeVideo({ filePath: cue.vis }).then((res) => {
+        if (destroyed) return;
+        if (res && res.ok && res.path) {
+          const transcodedUrl = toFileUrl(res.path);
+          vA.src = transcodedUrl;
+          vA.load();
+          vA.play().catch(() => {});
+          if (vB) {
+            vB.src = transcodedUrl;
+            vB.load();
+          }
+        } else {
+          window.api.notifyLedMediaError({
+            cueId: cue.id,
+            path: cue.vis,
+            message: (res && res.error) ? `${fallbackMessage} (${res.error})` : fallbackMessage
+          });
+        }
+      }).catch(() => {
+        if (!destroyed) {
+          window.api.notifyLedMediaError({
+            cueId: cue.id,
+            path: cue.vis,
+            message: fallbackMessage
+          });
+        }
+      });
+    };
+
+    const onVideoError = () => {
+      tryAutoTranscode('File này không phát được và không thể tự chuyển mã sang MP4 H.264');
     };
     vA.addEventListener('error', onVideoError);
     if (vB) vB.addEventListener('error', onVideoError);
@@ -1827,11 +1862,7 @@
       codecCheckTimer = setTimeout(() => {
         if (destroyed) return;
         if (!vA.paused && vA.currentTime > 0.3 && vA.videoWidth === 0 && vA.videoHeight === 0) {
-          window.api.notifyLedMediaError({
-            cueId: cue.id,
-            path: cue.vis,
-            message: 'Video này dùng codec chưa hỗ trợ (ví dụ .MOV ProRes/HEVC) — hãy chuyển sang MP4 H.264 + AAC.'
-          });
+          tryAutoTranscode('Video này dùng codec chưa hỗ trợ và không thể tự chuyển mã sang MP4 H.264 + AAC.');
         }
       }, 1400);
     }

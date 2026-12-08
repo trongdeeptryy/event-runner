@@ -21,7 +21,7 @@
       this.deps = deps; // { logic, getProject, getSelectedCue, getLiveCue, isShowMode, isRehearsalMode, pushUndo, scheduleAutosave, showBanner, setSectionEnabled, onTapBpm, onAutoBpmToggle, onPhaseNudge, onPhaseResync, onDividerChange, getCurrentBpm }
       this.globalOverride = false;
       this.globalConfig = this.deps.logic.createDefaultLedSync();
-      this.momentaryState = { flash: false, strobe: false, invert: false, drop: false };
+      this.momentaryState = { flash: false, strobe: false };
       this.visualizerCells = [];
       this.flashPulseTimer = null;
       this.lastBeatLampTimer = null;
@@ -81,9 +81,7 @@
 
       const btnMap = {
         flash: 'btn-mom-flash',
-        strobe: 'btn-mom-strobe',
-        invert: 'btn-mom-invert',
-        drop: 'btn-mom-drop'
+        strobe: 'btn-mom-strobe'
       };
       const btn = $(btnMap[action]);
       if (btn) btn.classList.toggle('is-pressed', next);
@@ -193,7 +191,7 @@
         const p = previews && previews[i];
         if (!p) {
           if (cell.lastBg !== 'off') {
-            cell.dot.style.backgroundColor = '#151B27';
+            cell.dot.style.backgroundColor = '#141415';
             cell.dot.style.boxShadow = 'none';
             cell.lastBg = 'off';
           }
@@ -214,7 +212,7 @@
           cell.lastBg = bg;
           cell.dot.style.backgroundColor = bg;
           const lum = r + g + b;
-          cell.dot.style.boxShadow = lum > 30 ? `0 0 10px rgba(${r},${g},${b},0.85)` : 'none';
+          cell.dot.style.boxShadow = lum > 30 ? 'inset 0 1px 0 rgba(255,255,255,0.22)' : 'none';
         }
       }
     }
@@ -271,7 +269,7 @@
       const detail = $('dmx-status-detail');
       if (detail) {
         if (!enabled) {
-          detail.textContent = 'Trạng thái: Đang tắt.';
+          detail.textContent = 'Trạng thái: Đang tắt';
         } else if (st.lastError) {
           detail.textContent = `Lỗi UDP DMX: ${st.lastError}`;
         } else {
@@ -296,7 +294,7 @@
       } else if (st.enabled) {
         detail.textContent = `Đang lắng nghe UDP 0.0.0.0:${st.port || osc.port}`;
       } else {
-        detail.textContent = 'Đang tắt.';
+        detail.textContent = 'Đang tắt';
       }
     }
 
