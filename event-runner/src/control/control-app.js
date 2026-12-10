@@ -1646,6 +1646,42 @@
     }
   }
 
+  function deleteCueAt(idx) {
+    if (state.showMode) return;
+    if (idx < 0 || idx >= state.project.cues.length) return;
+    const cue = state.project.cues[idx];
+    if (!cue) return;
+    pushUndoSnapshot();
+    state.project.cues.splice(idx, 1);
+    if (state.selectedIndex >= state.project.cues.length) {
+      state.selectedIndex = state.project.cues.length - 1;
+    } else if (idx < state.selectedIndex) {
+      state.selectedIndex = Math.max(0, state.selectedIndex - 1);
+    }
+    scheduleAutosave();
+    onSelectionChanged();
+    showBanner(`Đã xóa "${cue.name}" — bấm Ctrl+Z để hoàn tác.`);
+  }
+
+  async function replaceCueVisualAt(idx) {
+    if (state.showMode) return;
+    const cue = state.project.cues[idx];
+    if (!cue) return;
+    const picked = await window.api.pickFile('visual');
+    if (!picked) return;
+    pushUndoSnapshot();
+    cue.sourceType = 'media';
+    cue.vis = picked;
+    if (!cue.name || /^Cue \d+$/i.test(cue.name.trim())) {
+      const base = window.api.baseName(picked);
+      cue.name = base.replace(/\.[^.]+$/, '') || cue.name;
+    }
+    state.selectedIndex = idx;
+    scheduleAutosave();
+    onSelectionChanged();
+    refreshFileChecks();
+  }
+
   function renderCueList() {
     const listEl = $('cue-list');
     thumbObserver.disconnect();
@@ -1794,6 +1830,35 @@
       mainRow.appendChild(infoEl);
       card.appendChild(mainRow);
 
+      if (!state.showMode) {
+        const quickActions = document.createElement('div');
+        quickActions.className = 'cue-quick-actions';
+
+        const btnReplace = document.createElement('button');
+        btnReplace.type = 'button';
+        btnReplace.className = 'cue-qa-btn';
+        btnReplace.title = 'Đổi file ảnh / video LED cho Cue này';
+        btnReplace.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        btnReplace.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          replaceCueVisualAt(idx);
+        });
+
+        const btnQuickDel = document.createElement('button');
+        btnQuickDel.type = 'button';
+        btnQuickDel.className = 'cue-qa-btn is-del';
+        btnQuickDel.title = 'Xóa nhanh Cue này (Ctrl+Z để hoàn tác)';
+        btnQuickDel.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+        btnQuickDel.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          deleteCueAt(idx);
+        });
+
+        quickActions.appendChild(btnReplace);
+        quickActions.appendChild(btnQuickDel);
+        card.appendChild(quickActions);
+      }
+
       if (cue.aud) {
         const strip = document.createElement('div');
         strip.className = 'cue-audio-strip';
@@ -1887,7 +1952,7 @@
       dzCard.title = 'Kéo thả file vào đây hoặc bấm để chọn tệp từ máy tính';
       const titleSpan = document.createElement('span');
       titleSpan.className = 'cue-dz-title';
-      titleSpan.textContent = 'Kéo thả file';
+      titleSpan.textContent = '+ Thêm ảnh / video LED';
       dzCard.appendChild(titleSpan);
 
       dzCard.addEventListener('click', pickAndImportBatchFiles);
@@ -4268,17 +4333,17 @@
     });
 
     $('btn-del-cue').addEventListener('click', () => {
-      if (state.showMode) return;
-      const cue = getSelectedCue();
-      if (!cue) return;
-      if (!window.confirm(`Xác nhận xóa Cue "${cue.name}"?`)) return;
-      pushUndoSnapshot();
-      state.project.cues.splice(state.selectedIndex, 1);
-      if (state.selectedIndex >= state.project.cues.length) {
-        state.selectedIndex = state.project.cues.length - 1;
+      deleteCueAt(state.selectedIndex);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' || state.showMode) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      if (state.selectedIndex >= 0 && state.selectedIndex < state.project.cues.length) {
+        e.preventDefault();
+        deleteCueAt(state.selectedIndex);
       }
-      scheduleAutosave();
-      onSelectionChanged();
     });
 
     $('btn-move-up').addEventListener('click', () => {
@@ -5487,10 +5552,10 @@
     }
 
     bindUiEvents();
-    vjDeckUi.bindStaticEvents();
-    overlaysUi.bindEvents();
-    ledDmxUi.bindEvents();
-    trackListUi.bindEvents();
+    try { vjDeckUi.bindStaticEvents(); } catch (err) { console.error('[vjDeckUi]', err); }
+    try { overlaysUi.bindEvents(); } catch (err) { console.error('[overlaysUi]', err); }
+    try { ledDmxUi.bindEvents(); } catch (err) { console.error('[ledDmxUi]', err); }
+    try { trackListUi.bindEvents(); } catch (err) { console.error('[trackListUi]', err); }
 
     refreshAllUi();
     await verifyAllMediaFiles();

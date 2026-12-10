@@ -531,19 +531,27 @@
       $('chk-auto-bpm').addEventListener('change', (e) => {
         if (typeof this.deps.onAutoBpmToggle === 'function') this.deps.onAutoBpmToggle(e.target.checked);
       });
-      $('btn-phase-nudge-back').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(-10);
-      });
-      $('btn-phase-nudge-fwd').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(10);
-      });
-      $('btn-phase-resync').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseResync === 'function') this.deps.onPhaseResync();
-      });
+      if ($('btn-phase-nudge-back')) {
+        $('btn-phase-nudge-back').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(-10);
+        });
+      }
+      if ($('btn-phase-nudge-fwd')) {
+        $('btn-phase-nudge-fwd').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(10);
+        });
+      }
+      if ($('btn-phase-resync')) {
+        $('btn-phase-resync').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseResync === 'function') this.deps.onPhaseResync();
+        });
+      }
 
       // Tab 5: Inspector LED Sync
       const bindLs = (id, evName, fn) => {
-        $(id).addEventListener(evName, (e) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener(evName, (e) => {
           const target = this.getEditableLedSync();
           fn(target, e.target);
           if (this.globalOverride) {

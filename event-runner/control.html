@@ -259,12 +259,12 @@
           <button type="button" id="btn-cue-search-clear" class="cue-search-clear hidden" title="Xóa bộ lọc">×</button>
         </div>
         <div class="cue-toolbar">
-          <button id="btn-add-cue" class="btn-add-cue edit-lockable" title="Tạo 1 Cue trống mới">
-            <svg class="ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-            <span>Thêm cue</span>
+          <button id="btn-import-files" class="btn-add-cue btn-import-primary edit-lockable" title="Chọn nhanh 1 hoặc nhiều ảnh/video LED để thêm ngay vào Kịch bản">
+            <svg class="ui-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>File LED</span>
           </button>
-          <button id="btn-import-files" class="btn-import-cue edit-lockable" title="Nhập nhanh file ảnh, video, nhạc thành Cue">
-            <span>Nhập tệp</span>
+          <button id="btn-add-cue" class="btn-import-cue edit-lockable" title="Tạo 1 Cue trống mới">
+            <span>+ Cue</span>
           </button>
           <div class="cue-icon-tools">
             <button id="btn-undo" class="icon-tool-btn edit-lockable" title="Hoàn tác (Ctrl+Z)">
@@ -302,40 +302,7 @@
       </div>
 
       <div class="middle-body">
-        <!-- Khu 1: 2 Màn hình xem trước 16:9 song song -->
-        <div class="middle-monitors-section">
-          <div class="monitors-grid">
-            <div class="monitor-card monitor-next">
-              <div class="monitor-head">
-                <span class="badge badge-next"><span class="tally-dot"></span>Kế tiếp</span>
-                <span class="monitor-sep">·</span>
-                <span id="next-cue-title" class="monitor-title">Chưa chọn</span>
-              </div>
-              <div class="monitor-stage" id="next-preview-box">
-                <div class="preview-empty">Chọn một Cue bên trái</div>
-              </div>
-            </div>
-
-            <div class="monitor-card monitor-live">
-              <div class="monitor-head">
-                <span class="badge badge-live"><span class="tally-dot"></span>Đang chạy</span>
-                <span class="monitor-sep">·</span>
-                <span id="live-cue-title" class="monitor-title">Chưa phát</span>
-                <span id="live-countdown" class="countdown-mono">00:00:00</span>
-                <button id="btn-live-video-loop" class="btn btn-xs btn-video-loop" type="button" title="Bật/tắt lặp lại video liên tục (Loop Video)">
-                  <svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                  <span>Loop</span>
-                </button>
-                <button id="btn-toggle-live-preview" class="btn btn-xs" type="button" title="Ẩn/hiện Live Preview để tiết kiệm GPU/VRAM khi chạy show">Ẩn Preview</button>
-              </div>
-              <div class="monitor-stage" id="live-preview-box">
-                <div class="preview-empty">Màn hình LED đang chờ</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Khu 2: Các điều khiển phát, T-Bar và Âm thanh -->
+        <!-- Khu 1: Các điều khiển phát, T-Bar và Âm thanh (Trung tâm chuẩn FreeShow) -->
         <div class="middle-controls-section">
           <!-- Thanh chuyển cảnh T-Bar + Cut/Fade/Wipe/FTB + OV1..4 -->
           <div id="vmix-switcher-strip" class="vmix-switcher-strip">
@@ -381,8 +348,8 @@
             </div>
           </div>
 
-          <!-- LED + Nhạc điều khiển nhanh (VirtualDJ-style) -->
-          <div id="perf-led-music-panel" class="perf-led-music-panel" role="region" aria-label="Điều khiển nhanh LED và VirtualDJ">
+          <!-- LED + Nhạc điều khiển nhanh (VirtualDJ-style, bật/tắt bằng nút VJ trên Topbar) -->
+          <div id="perf-led-music-panel" class="perf-led-music-panel is-collapsed" role="region" aria-label="Điều khiển nhanh LED và VirtualDJ">
             <div class="perf-header">
               <div class="perf-header-left">
                 <span class="perf-title">LED + VIRTUALDJ DECK</span>
@@ -702,9 +669,38 @@
 
     <div class="fs-col-resizer" data-resize="right" title="Kéo để chỉnh độ rộng cột phải"></div>
 
-    <!-- ==================== CỘT 3: THUỘC TÍNH CUE ==================== -->
+    <!-- ==================== CỘT 3: FREESHOW LIVE PREVIEW + THUỘC TÍNH CUE ==================== -->
     <section id="editor-panel" class="col-panel col-right">
-      <div class="col-header">
+      <!-- Khung Output Preview 16:9 chuẩn FreeShow ở đỉnh cột phải -->
+      <div class="fs-preview-dock">
+        <div class="monitor-card monitor-live">
+          <div class="monitor-head">
+            <span class="badge badge-live"><span class="tally-dot"></span>Đang chạy</span>
+            <span id="live-cue-title" class="monitor-title">Chưa phát</span>
+            <span id="live-countdown" class="countdown-mono">00:00:00</span>
+            <button id="btn-live-video-loop" class="btn btn-xs btn-video-loop" type="button" title="Bật/tắt lặp lại video liên tục (Loop Video)">
+              <svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span>Loop</span>
+            </button>
+            <button id="btn-toggle-live-preview" class="btn btn-xs" type="button" title="Ẩn/hiện Live Preview để tiết kiệm GPU/VRAM khi chạy show">Ẩn</button>
+          </div>
+          <div class="monitor-stage fs-live-stage" id="live-preview-box">
+            <div class="preview-empty">Màn hình LED đang chờ</div>
+          </div>
+        </div>
+
+        <div class="monitor-card monitor-next fs-next-compact">
+          <div class="monitor-head">
+            <span class="badge badge-next"><span class="tally-dot"></span>Kế tiếp</span>
+            <span id="next-cue-title" class="monitor-title">Chưa chọn</span>
+          </div>
+          <div class="monitor-stage fs-next-stage" id="next-preview-box">
+            <div class="preview-empty">Chọn một Cue bên trái</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-header fs-inspector-header">
         <span id="editing-cue-badge" class="col-title">Thuộc tính cue</span>
         <span id="lock-badge" class="lock-pill hidden">Đang khóa</span>
       </div>
@@ -1323,7 +1319,7 @@
 
   <!-- ==================== NGĂN KÉO CÔNG CỤ DƯỚI ĐÁY (CTRL+D) ==================== -->
   <div id="fs-drawer-resizer" class="fs-drawer-resizer" title="Kéo để chỉnh chiều cao ngăn kéo"></div>
-  <section id="fs-drawer" class="fs-drawer">
+  <section id="fs-drawer" class="fs-drawer is-collapsed">
     <div class="fs-drawer-bar" role="tablist" aria-label="Ngăn kéo công cụ">
       <div class="fs-drawer-tabs">
         <button type="button" id="perf-tab-sfx" class="drawer-tab-btn active" data-drawer-tab="perf-pane-sfx">

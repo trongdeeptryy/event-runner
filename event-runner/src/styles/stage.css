@@ -1,15 +1,15 @@
-/* Event Runner — Stage Display (Pro-Stage Dark UI, high-contrast confidence monitor) */
+/* Event Runner — Stage Display (FreeShow Dark Studio, high-contrast confidence monitor) */
 :root {
-  --stage-bg: #090B0E;
-  --stage-panel: #11141A;
-  --stage-panel-alt: #181C24;
+  --stage-bg: #171920;
+  --stage-panel: #1e2028;
+  --stage-panel-alt: #242832;
   --stage-border: rgba(255, 255, 255, 0.08);
   --stage-border-subtle: rgba(255, 255, 255, 0.05);
-  --stage-text: #F1F5F9;
-  --stage-text-sec: #94A3B8;
-  --stage-muted: #64748B;
-  --stage-accent: #F59E0B;
-  --stage-accent-text: #FBBF24;
+  --stage-text: #f0f0f8;
+  --stage-text-sec: #a8b2c4;
+  --stage-muted: #7c869a;
+  --stage-accent: #f0008c;
+  --stage-accent-text: #ff3ba7;
   --stage-live: #10B981;
   --stage-urgent: #EF4444;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
