@@ -86,6 +86,7 @@
     isCommittingTbar: false,
     tapTimestamps: [],
     activeTrackPeaks: null,
+    activeTrackColors: null,
     sfxVuLevel: 0,
     masterBpm: 120,
     autoBpmEnabled: false,
@@ -723,11 +724,15 @@
       crossfadeSec: tlCfg.crossfadeSec
     });
     if (cue.aud) {
-      audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 96).then((res) => {
-        if (res && res.peaks) state.activeTrackPeaks = res.peaks;
+      audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 260).then((res) => {
+        if (res && res.peaks) {
+          state.activeTrackPeaks = res.peaks;
+          state.activeTrackColors = res.colors || null;
+        }
       });
     } else if (!cue.keepAudio && !keepTrackListDeck) {
       state.activeTrackPeaks = null;
+      state.activeTrackColors = null;
     }
     if (trackListUi) {
       trackListUi.renderNowPlayingStatic();
@@ -981,6 +986,7 @@
     clearAutoFollow();
     audioEngine.stopAll(0.3);
     state.activeTrackPeaks = null;
+    state.activeTrackColors = null;
     state.blackout = false;
     $('btn-blackout').classList.remove('active');
     if ($('btn-top-blackout')) $('btn-top-blackout').classList.remove('active');
@@ -3337,48 +3343,67 @@
     }
   }
 
-  function drawDeckWaveform(bars, progressRatio, playing) {
-    const canvas = $('spectrum-canvas');
+  function renderVirtualDjWaveformOnCanvas(canvas, bars, progressRatio, playing) {
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const numCols = 96;
-    const colStep = w / numCols;
-    const barW = Math.max(2, colStep - 2.2);
+    // Nền đen sâu + trục ngang giữa kiểu VirtualDJ
+    ctx.fillStyle = '#070709';
+    ctx.fillRect(0, 0, w, h);
     const midY = h / 2;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(0, Math.floor(midY), w, 1);
+
     const peaks = state.activeTrackPeaks;
+    const colors = state.activeTrackColors;
+    const hasPeaks = Boolean(peaks && peaks.length > 0);
+    const numCols = hasPeaks ? Math.min(peaks.length, Math.max(120, Math.floor(w / 2))) : 96;
+    const colStep = w / numCols;
+    const barW = Math.max(1.2, colStep - 0.6);
 
     for (let i = 0; i < numCols; i++) {
       const colRatio = i / numCols;
-      const specIdx = Math.min(bars.length - 1, Math.floor((i / numCols) * bars.length));
-      const specVal = playing ? bars[specIdx] : 0;
-
-      let baseAmp = 0.16 + 0.1 * Math.abs(Math.sin(i * 0.43) * Math.cos(i * 0.19));
-      if (peaks && peaks.length > 0) {
-        const pIdx = Math.min(peaks.length - 1, Math.floor(colRatio * peaks.length));
-        baseAmp = Math.max(0.08, peaks[pIdx] * 0.82);
-      }
-
-      const combined = logic.clamp(baseAmp * 0.72 + specVal * 0.55, 0.06, 0.96);
-      const barH = Math.max(4, combined * (h - 8));
       const isPlayed = progressRatio > 0 && colRatio <= progressRatio;
+      let amp = 0;
+      let fill = '#2b2b33';
 
-      if (isPlayed) {
-        ctx.fillStyle = specVal > 0.75 ? '#f0ab4c' : '#e09124';
+      if (hasPeaks) {
+        const pIdx = Math.min(peaks.length - 1, Math.floor(colRatio * peaks.length));
+        amp = Math.max(0.04, peaks[pIdx]);
+        fill = (colors && colors[pIdx]) ? colors[pIdx] : '#FACC15';
       } else {
-        ctx.fillStyle = playing ? '#333338' : '#242428';
+        const specIdx = Math.min((bars.length || 1) - 1, Math.floor(colRatio * (bars.length || 1)));
+        const specVal = playing && bars ? (bars[specIdx] || 0) : 0;
+        amp = playing ? Math.max(0.06, specVal * 0.85) : 0.05;
+        fill = playing ? '#FACC15' : '#24242b';
       }
 
-      ctx.fillRect(i * colStep + 1, midY - barH / 2, barW, barH);
+      const barH = Math.max(2, amp * (h - 4));
+      ctx.globalAlpha = hasPeaks ? (isPlayed ? 0.52 : 0.96) : (isPlayed ? 0.95 : 0.35);
+      ctx.fillStyle = fill;
+      ctx.fillRect(i * colStep, midY - barH / 2, barW, barH);
     }
+    ctx.globalAlpha = 1;
 
-    if (progressRatio > 0 && progressRatio < 1) {
-      const px = progressRatio * w;
-      ctx.fillStyle = '#ededed';
-      ctx.fillRect(px - 1, 0, 2, h);
+    // Vùng đã chạy phủ tint nhẹ + kim phát sắc nét
+    if (progressRatio > 0 && progressRatio <= 1) {
+      const px = Math.round(progressRatio * w);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.08)';
+      ctx.fillRect(0, 0, px, h);
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(Math.max(0, px - 1), 0, 2, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px, 0, 1, h);
     }
+  }
+
+  function drawDeckWaveform(bars, progressRatio, playing) {
+    renderVirtualDjWaveformOnCanvas($('spectrum-canvas'), bars, progressRatio, playing);
+    renderVirtualDjWaveformOnCanvas($('tl-wave-canvas'), bars, progressRatio, playing);
   }
 
   function drawBassChart(nowMs) {
@@ -4346,6 +4371,13 @@
       }
       state.isSeekingAudio = true;
     });
+    $('track-seek').addEventListener('input', (e) => {
+      const track = audioEngine.getCurrentTrackInfo();
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) return;
+      if (track.duration > 0) {
+        audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
+      }
+    });
     $('track-seek').addEventListener('mouseup', (e) => {
       if (!state.isSeekingAudio) return;
       state.isSeekingAudio = false;
@@ -4355,9 +4387,9 @@
         audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
       }
     });
-    $('track-seek').addEventListener('change', () => {
+    $('track-seek').addEventListener('change', (e) => {
       const track = audioEngine.getCurrentTrackInfo();
-      if (track.origin === 'tracklist' && trackListUi && !state.isSeekingAudio && !trackListUi.getConfig().allowSeek) {
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) {
         return;
       }
       state.isSeekingAudio = false;
@@ -5278,11 +5310,17 @@
           $('track-name').textContent = 'Chưa phát nhạc';
         }
         if (action === 'play' && trackObj && trackObj.file) {
-          audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 96).then((res) => {
-            if (res && res.peaks) state.activeTrackPeaks = res.peaks;
+          audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 260).then((res) => {
+            if (res && res.peaks) {
+              state.activeTrackPeaks = res.peaks;
+              state.activeTrackColors = res.colors || null;
+            }
           });
         } else if (action === 'stop' || action === 'ended') {
-          if (!audioEngine.activeDeck) state.activeTrackPeaks = null;
+          if (!audioEngine.activeDeck) {
+            state.activeTrackPeaks = null;
+            state.activeTrackColors = null;
+          }
         }
         pushStageUpdate(true);
         syncRemoteState();

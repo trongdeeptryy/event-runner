@@ -149,8 +149,9 @@
       }
     }
 
-    /** Xác định quyền tua an toàn: chỉ cho phép khi giữ Alt hoặc đã gạt công tắc "Cho phép tua" */
+    /** Xác định quyền tua: luôn cho phép bấm thẳng để tua (chỉ khóa khi đang Chạy show và tắt "Cho phép tua") */
     canSeekNow(ev) {
+      if (!this.isShowMode()) return true;
       const cfg = this.getConfig();
       if (cfg.allowSeek) return true;
       if (ev && ev.altKey) return true;
@@ -334,14 +335,15 @@
         seekRange.addEventListener('touchstart', guardPointer, { passive: false });
         seekRange.addEventListener('input', (e) => {
           if (!this.canSeekNow(e)) return;
-          const pct = Math.max(0, Math.min(100, Number(seekRange.value) / 10));
+          const ratio = Math.max(0, Math.min(1, Number(seekRange.value) / 1000));
           const fillEl = this.$('tl-now-progress-fill');
-          if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+          if (fillEl) fillEl.style.width = `${(ratio * 100).toFixed(1)}%`;
           const info = this.audioEngine.getCurrentTrackInfo();
           if (info.duration > 0) {
-            const targetSec = (Number(seekRange.value) / 1000) * info.duration;
+            const targetSec = ratio * info.duration;
             const elapsedEl = this.$('tl-now-elapsed');
             if (elapsedEl) elapsedEl.textContent = this.logic.formatTime(targetSec);
+            this.audioEngine.seekActive(targetSec);
           }
         });
         seekRange.addEventListener('mouseup', (e) => {
