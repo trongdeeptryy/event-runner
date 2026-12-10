@@ -521,25 +521,37 @@
       bindMomentaryBtn('btn-mom-drop', 'drop');
       window.addEventListener('blur', () => this.releaseAllMomentary());
 
-      // Clock / TAP / Phase Nudge
-      $('btn-perf-tap-bpm').addEventListener('click', () => {
-        if (typeof this.deps.onTapBpm === 'function') this.deps.onTapBpm();
-      });
-      $('bpm-pill').addEventListener('click', () => {
-        if (typeof this.deps.onTapBpm === 'function') this.deps.onTapBpm();
-      });
-      $('chk-auto-bpm').addEventListener('change', (e) => {
-        if (typeof this.deps.onAutoBpmToggle === 'function') this.deps.onAutoBpmToggle(e.target.checked);
-      });
-      $('btn-phase-nudge-back').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(-10);
-      });
-      $('btn-phase-nudge-fwd').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(10);
-      });
-      $('btn-phase-resync').addEventListener('click', () => {
-        if (typeof this.deps.onPhaseResync === 'function') this.deps.onPhaseResync();
-      });
+      // Clock / TAP / Phase Nudge (bảo vệ null cho nút ẩn/rút gọn trên giao diện)
+      if ($('btn-perf-tap-bpm')) {
+        $('btn-perf-tap-bpm').addEventListener('click', () => {
+          if (typeof this.deps.onTapBpm === 'function') this.deps.onTapBpm();
+        });
+      }
+      if ($('bpm-pill')) {
+        $('bpm-pill').addEventListener('click', () => {
+          if (typeof this.deps.onTapBpm === 'function') this.deps.onTapBpm();
+        });
+      }
+      if ($('chk-auto-bpm')) {
+        $('chk-auto-bpm').addEventListener('change', (e) => {
+          if (typeof this.deps.onAutoBpmToggle === 'function') this.deps.onAutoBpmToggle(e.target.checked);
+        });
+      }
+      if ($('btn-phase-nudge-back')) {
+        $('btn-phase-nudge-back').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(-10);
+        });
+      }
+      if ($('btn-phase-nudge-fwd')) {
+        $('btn-phase-nudge-fwd').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseNudge === 'function') this.deps.onPhaseNudge(10);
+        });
+      }
+      if ($('btn-phase-resync')) {
+        $('btn-phase-resync').addEventListener('click', () => {
+          if (typeof this.deps.onPhaseResync === 'function') this.deps.onPhaseResync();
+        });
+      }
 
       // Tab 5: Inspector LED Sync
       const bindLs = (id, evName, fn) => {

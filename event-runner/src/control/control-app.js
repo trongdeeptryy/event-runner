@@ -772,8 +772,8 @@
     if (isRetriggerSameCue) {
       const localVid = getTopLivePreviewVideo();
       if (localVid) {
-        try { localVid.currentTime = 0; } catch (_) {}
-        localVid.play().catch(() => {});
+        try { localVid.currentTime = 0; } catch (_) { }
+        localVid.play().catch(() => { });
       }
       syncLivePreviewVideoAudio();
     }
@@ -1314,7 +1314,7 @@
         v.pause();
         v.removeAttribute('src');
         v.load();
-      } catch (_) {}
+      } catch (_) { }
       if (dataUrl) {
         putThumbCache(cacheKey, dataUrl);
         applyThumbDataUrlToBox(box, visPath, dataUrl);
@@ -1362,7 +1362,7 @@
             return;
           }
         }
-      } catch (_) {}
+      } catch (_) { }
       finish(null, false);
     };
 
@@ -1426,7 +1426,7 @@
     if (gridBar) gridBar.classList.toggle('is-list-hidden', !isGrid);
     try {
       localStorage.setItem('er_cue_view', isGrid ? 'grid' : 'list');
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function setCueTileMin(px) {
@@ -1436,7 +1436,7 @@
     if (zoomEl) zoomEl.value = String(clamped);
     try {
       localStorage.setItem('er_cue_tile_min', String(clamped));
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function setWideVideoGrid(enabled) {
@@ -1452,12 +1452,12 @@
       try {
         const saved = Number(localStorage.getItem('er_fs_left_w'));
         if (Number.isFinite(saved) && saved >= 220 && saved <= 520) restoreW = saved;
-      } catch (_) {}
+      } catch (_) { }
       document.documentElement.style.setProperty('--fs-left-w', `${restoreW}px`);
     }
     try {
       localStorage.setItem('er_cue_wide_grid', state.wideVideoGrid ? '1' : '0');
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function setOneClickPlay(enabled) {
@@ -1466,7 +1466,7 @@
     if (btn) btn.classList.toggle('active', state.oneClickPlay);
     try {
       localStorage.setItem('er_cue_oneclick', state.oneClickPlay ? '1' : '0');
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function setDrawerCollapsed(collapsed) {
@@ -1479,7 +1479,7 @@
     }
     try {
       localStorage.setItem('er_drawer_collapsed', collapsed ? '1' : '0');
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function activateDrawerTab(paneId, autoExpand = true) {
@@ -1494,7 +1494,7 @@
     }
     try {
       localStorage.setItem('er_drawer_tab', paneId);
-    } catch (_) {}
+    } catch (_) { }
   }
 
   function initFreeShowDrawerAndResizers() {
@@ -1531,7 +1531,7 @@
       if (localStorage.getItem('er_drawer_collapsed') === '1') {
         setDrawerCollapsed(true);
       }
-    } catch (_) {}
+    } catch (_) { }
 
     const btnList = $('btn-cue-view-list');
     const btnGrid = $('btn-cue-view-grid');
@@ -1599,7 +1599,7 @@
           window.removeEventListener('pointerup', onUp);
           try {
             localStorage.setItem(side === 'left' ? 'er_fs_left_w' : 'er_fs_right_w', String(lastVal));
-          } catch (_) {}
+          } catch (_) { }
         };
 
         window.addEventListener('pointermove', onMove);
@@ -1635,7 +1635,7 @@
           window.removeEventListener('pointerup', onUp);
           try {
             localStorage.setItem('er_fs_drawer_h', String(lastH));
-          } catch (_) {}
+          } catch (_) { }
         };
 
         window.addEventListener('pointermove', onMove);
@@ -2155,7 +2155,7 @@
     );
     if (handledByAudioEngine) {
       if (!v.muted && v.paused && !v.ended) {
-        v.play().catch(() => {});
+        v.play().catch(() => { });
       }
       return;
     }
@@ -2164,12 +2164,12 @@
     v.volume = effVol;
     v.muted = !useLocalAudio || effVol <= 0.001;
     if (!v.muted && v.paused && !v.ended) {
-      v.play().catch(() => {});
+      v.play().catch(() => { });
     }
     const targetSink = state.settings.audioDeviceId || '';
     if (typeof v.setSinkId === 'function' && targetSink !== (v.sinkId || '')) {
       v.setSinkId(targetSink).catch(() => {
-        if (targetSink !== '') v.setSinkId('').catch(() => {});
+        if (targetSink !== '') v.setSinkId('').catch(() => { });
       });
     }
   }
@@ -2193,7 +2193,7 @@
     if (!layerEl) return;
     layerEl._destroyed = true;
     if (typeof layerEl._cleanupCustom === 'function') {
-      try { layerEl._cleanupCustom(); } catch (_) {}
+      try { layerEl._cleanupCustom(); } catch (_) { }
       layerEl._cleanupCustom = null;
     }
     const vid = layerEl.querySelector('video');
@@ -2202,20 +2202,20 @@
       const st = vid._captureStream || vid.srcObject;
       if (st && typeof st.getTracks === 'function') {
         st.getTracks().forEach((t) => {
-          try { t.stop(); } catch (_) {}
+          try { t.stop(); } catch (_) { }
         });
       }
       vid._captureStream = null;
-      try { vid.srcObject = null; } catch (_) {}
+      try { vid.srcObject = null; } catch (_) { }
       return;
     }
     audioEngine.disconnectLiveVideoElement(vid);
     try {
       vid.pause();
       vid.removeAttribute('src');
-    } catch (_) {}
+    } catch (_) { }
     setTimeout(() => {
-      try { vid.load(); } catch (_) {}
+      try { vid.load(); } catch (_) { }
     }, 0);
   }
 
@@ -2356,7 +2356,7 @@
           }
         };
         layer.appendChild(v);
-        v.play().catch(() => {});
+        v.play().catch(() => { });
       }
     }
 
@@ -3000,14 +3000,14 @@
     const ledVideoActive = ledVideoActiveArg !== undefined
       ? Boolean(ledVideoActiveArg)
       : Boolean(
-          liveCue &&
-          liveCue.fx &&
-          liveCue.fx.src === 'video' &&
-          !state.rehearsalMode &&
-          state.ledStatus.isOpen &&
-          state.ledVideoTelemetry.playing &&
-          (t - state.ledVideoTelemetry.updatedAtMs < 450)
-        );
+        liveCue &&
+        liveCue.fx &&
+        liveCue.fx.src === 'video' &&
+        !state.rehearsalMode &&
+        state.ledStatus.isOpen &&
+        state.ledVideoTelemetry.playing &&
+        (t - state.ledVideoTelemetry.updatedAtMs < 450)
+      );
 
     const videoVu = ledVideoActive
       ? logic.clamp(Math.max(state.ledVideoTelemetry.env || 0, state.ledVideoTelemetry.bass || 0), 0, 1)
@@ -3438,14 +3438,14 @@
       state.lastAudioBandsSentMs = nowMs;
       const bands = ledVideoActive
         ? {
-            bass: state.ledVideoTelemetry.bass,
-            mid: state.ledVideoTelemetry.mid,
-            high: state.ledVideoTelemetry.high,
-            spectrum: state.ledVideoTelemetry.spectrum
-          }
+          bass: state.ledVideoTelemetry.bass,
+          mid: state.ledVideoTelemetry.mid,
+          high: state.ledVideoTelemetry.high,
+          spectrum: state.ledVideoTelemetry.spectrum
+        }
         : (typeof audioEngine.sampleAudioBands === 'function'
-            ? audioEngine.sampleAudioBands()
-            : { bass: 0, mid: 0, high: 0, spectrum: bars });
+          ? audioEngine.sampleAudioBands()
+          : { bass: 0, mid: 0, high: 0, spectrum: bars });
       state.lastAudioBands = bands;
       updateThreeBandMeters(bands);
 
@@ -4958,7 +4958,41 @@
   // KHỞI ĐỘNG ỨNG DỤNG
   // =========================================================================
 
+  function initAppIntroSplash() {
+    const el = $('app-intro-splash');
+    if (!el) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (el.parentNode) el.remove();
+    };
+    const backdrop = el.querySelector('.app-intro-backdrop');
+    if (backdrop) {
+      backdrop.addEventListener('animationend', finish, { once: true });
+    }
+    const startAnim = () => {
+      if (done) return;
+      // Đợi 2 khung hình GPU sau khi cửa sổ mở ổn định rồi mới chạy animation để không bị khựng đầu
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (done) return;
+          el.classList.add('is-playing');
+          // Cho phép bấm xuyên qua ngay khi nền bắt đầu giảm opacity (~2.85s)
+          setTimeout(() => {
+            if (!done) el.classList.add('is-passthrough');
+          }, 2850);
+          // Dọn dẹp chắc chắn sau khi hiệu ứng 3.75s kết thúc
+          setTimeout(finish, 4000);
+        });
+      });
+    };
+    setTimeout(startAnim, 180);
+    el.addEventListener('click', finish, { once: true });
+  }
+
   async function bootstrap() {
+    initAppIntroSplash();
     initVuMeters();
 
     // Khởi tạo 3 UI controller mới

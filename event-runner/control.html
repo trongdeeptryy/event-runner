@@ -3,20 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; media-src 'self' file: data: blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none';">
-  <title>Event Runner — Bảng điều khiển sự kiện</title>
+  <title>CSG event-runner — Bảng điều khiển sự kiện</title>
   <link rel="stylesheet" href="src/styles/control.css"><link rel="stylesheet" href="src/styles/perf-led-music.css">
 </head>
 <body>
+  <!-- MÀN HÌNH INTRO LOGO TRONG PHẦN MỀM: tăng opacity nền -> hiện logo -> fade out logo -> giảm opacity nền -->
+  <div id="app-intro-splash" class="app-intro-splash" aria-hidden="true">
+    <div class="app-intro-backdrop"></div>
+    <div class="app-intro-logo-wrap">
+      <img class="app-intro-logo" src="assets/logo-splash.png" alt="CSG event-runner">
+      <div class="app-intro-title">CSG event-runner</div>
+    </div>
+  </div>
+
   <!-- THANH TIÊU ĐỀ VÀ ĐIỀU HƯỚNG CHÍNH -->
   <header class="topbar">
     <div class="topbar-left">
       <span class="brand-title">
-        <svg class="brand-mark ui-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="12" rx="2"/>
-          <path d="M10 8.5l4 2-4 2z"/>
-          <path d="M7 20h10"/>
-        </svg>
-        <span class="brand-name">Event Runner</span>
+        <img class="brand-avatar" src="assets/icon.png" alt="CSG event-runner" width="24" height="24">
+        <span class="brand-name">CSG event-runner</span>
       </span>
 
       <nav class="top-menu" aria-label="Menu chính">

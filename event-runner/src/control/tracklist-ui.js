@@ -996,7 +996,7 @@
       const now = new Date();
       const stamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
       const header = [
-        'EVENT RUNNER — NHẬT KÝ PHÁT NHẠC THỦ CÔNG',
+        'CSG event-runner — NHẬT KÝ PHÁT NHẠC THỦ CÔNG',
         `Ngày xuất: ${now.toLocaleString('vi-VN')}`,
         '------------------------------------------------------------'
       ];

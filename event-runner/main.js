@@ -43,6 +43,9 @@ app.commandLine.appendSwitch('enable-accelerated-video-decode');
 app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
 app.commandLine.appendSwitch('enable-oop-rasterization');
 
+// Đặt tên ứng dụng chuẩn Windows / Taskbar
+app.setName('CSG event-runner');
+
 const IS_SMOKE = process.env.EVENT_RUNNER_SMOKE === '1';
 
 let controlWindow = null;
@@ -310,7 +313,8 @@ function openLedWindow(preferredDisplayId) {
         movable: false,
         backgroundColor: '#000000',
         show: false,
-        title: 'EVENT RUNNER — Màn hình LED',
+        title: 'CSG event-runner — Màn hình LED',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
         webPreferences: {
           preload: path.join(__dirname, 'preload.js'),
           contextIsolation: true,
@@ -333,7 +337,8 @@ function openLedWindow(preferredDisplayId) {
         resizable: true,
         backgroundColor: '#000000',
         show: false,
-        title: 'EVENT RUNNER — Cửa sổ thử LED (Chưa thấy màn LED phụ)',
+        title: 'CSG event-runner — Cửa sổ thử LED (Chưa thấy màn LED phụ)',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
         webPreferences: {
           preload: path.join(__dirname, 'preload.js'),
           contextIsolation: true,
@@ -525,7 +530,8 @@ function openStageWindow(displayId) {
         movable: false,
         backgroundColor: '#05080f',
         show: false,
-        title: 'EVENT RUNNER — Stage Display',
+        title: 'CSG event-runner — Stage Display',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
         webPreferences: createAppWebPreferences()
       }
     : {
@@ -541,7 +547,8 @@ function openStageWindow(displayId) {
         resizable: true,
         backgroundColor: '#05080f',
         show: false,
-        title: 'EVENT RUNNER — Stage Display (Cửa sổ xem trước)',
+        title: 'CSG event-runner — Stage Display (Cửa sổ xem trước)',
+        icon: path.join(__dirname, 'assets', 'icon.png'),
         webPreferences: createAppWebPreferences()
       };
 
@@ -636,7 +643,7 @@ function stopAllSubsystems() {
   closeLedWindow();
 }
 
-/** Tạo cửa sổ bảng điều khiển chính */
+/** Tạo cửa sổ bảng điều khiển chính (hiệu ứng splash logo chạy trực tiếp bên trong cửa sổ) */
 function createControlWindow() {
   const primary = screen.getPrimaryDisplay();
   const area = primary.workArea;
@@ -649,7 +656,7 @@ function createControlWindow() {
     minWidth: 1160,
     minHeight: 680,
     backgroundColor: '#0F1117',
-    title: 'EVENT RUNNER v3.0 PRO — Bảng điều khiển sự kiện',
+    title: 'CSG event-runner — Bảng điều khiển sự kiện',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     show: false,
     webPreferences: createAppWebPreferences()
@@ -675,7 +682,7 @@ function createControlWindow() {
     e.preventDefault();
     const message = isShowRunning
       ? 'Đang chạy chương trình — thoát thật không?'
-      : 'Bạn có chắc muốn thoát EVENT RUNNER? Chương trình đã được tự động lưu.';
+      : 'Bạn có chắc muốn thoát CSG event-runner? Chương trình đã được tự động lưu.';
     const choice = dialog.showMessageBoxSync(controlWindow, {
       type: 'question',
       buttons: ['Ở lại', 'Thoát phần mềm'],
@@ -823,7 +830,7 @@ function buildRemoteMobileHtml() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>EVENT RUNNER — Điều khiển từ xa</title>
+<title>CSG event-runner — Điều khiển từ xa</title>
 <style>
   *{box-sizing:border-box;font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
   body{margin:0;background:#141415;color:#ededed;display:flex;flex-direction:column;min-height:100vh;padding:12px;gap:12px}
@@ -870,7 +877,7 @@ function buildRemoteMobileHtml() {
 </head>
 <body>
   <div class="topbar">
-    <h1>Event Runner — Remote</h1>
+    <h1>CSG event-runner — Remote</h1>
     <a class="stage-link" href="/stage">Mở /stage</a>
   </div>
 
@@ -1130,7 +1137,7 @@ function buildWebStageHtml() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>EVENT RUNNER — Web Stage Display</title>
+<title>CSG event-runner — Web Stage Display</title>
 <style>
   *{box-sizing:border-box;font-family:'Segoe UI Variable Display','Segoe UI',system-ui,sans-serif}
   html,body{margin:0;padding:0;width:100%;height:100%;background:#0f0f10;color:#ededed}
@@ -1639,8 +1646,8 @@ function registerIpcHandlers() {
   // Mở / Lưu file dự án .json
   ipcMain.handle('project:openDialog', async () => {
     const res = await dialog.showOpenDialog(controlWindow, {
-      title: 'Mở file chương trình EVENT RUNNER',
-      filters: [{ name: 'Dự án Event Runner (*.json)', extensions: ['json'] }],
+      title: 'Mở file chương trình CSG event-runner',
+      filters: [{ name: 'Dự án CSG event-runner (*.json)', extensions: ['json'] }],
       properties: ['openFile']
     });
     if (res.canceled || res.filePaths.length === 0) return { canceled: true };
@@ -1668,9 +1675,9 @@ function registerIpcHandlers() {
     let targetPath = !saveAs && currentPath ? currentPath : null;
     if (!targetPath) {
       const res = await dialog.showSaveDialog(controlWindow, {
-        title: 'Lưu file chương trình EVENT RUNNER',
+        title: 'Lưu file chương trình CSG event-runner',
         defaultPath: currentPath || 'chuong-trinh-su-kien.json',
-        filters: [{ name: 'Dự án Event Runner (*.json)', extensions: ['json'] }]
+        filters: [{ name: 'Dự án CSG event-runner (*.json)', extensions: ['json'] }]
       });
       if (res.canceled || !res.filePath) return { canceled: true };
       targetPath = res.filePath;
@@ -1689,7 +1696,7 @@ function registerIpcHandlers() {
     const res = await dialog.showSaveDialog(controlWindow, {
       title: 'Chọn nơi lưu file dự án đã đóng gói',
       defaultPath: currentPath || 'su-kien-dong-goi.json',
-      filters: [{ name: 'Dự án Event Runner (*.json)', extensions: ['json'] }]
+      filters: [{ name: 'Dự án CSG event-runner (*.json)', extensions: ['json'] }]
     });
     if (res.canceled || !res.filePath) return { canceled: true };
 

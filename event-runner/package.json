@@ -20,8 +20,8 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "vn.eventrunner.showcontrol",
-    "productName": "EVENT RUNNER",
+    "appId": "vn.csg.eventrunner",
+    "productName": "CSG event-runner",
     "directories": {
       "output": "dist"
     },
@@ -48,7 +48,7 @@
       "signAndEditExecutable": false
     },
     "portable": {
-      "artifactName": "EventRunner-Portable-${version}.exe"
+      "artifactName": "CSG-EventRunner-Portable-${version}.exe"
     }
   }
 }

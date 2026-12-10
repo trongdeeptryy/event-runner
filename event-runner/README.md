@@ -1,6 +1,6 @@
-# EVENT RUNNER v3.0 PRO — Hệ thống Điều khiển Show Sự kiện (Nhạc + LED + VJ + Overlays + Stage + DMX/OSC)
+# CSG event-runner — Hệ thống Điều khiển Show Sự kiện (Nhạc + LED + VJ + Overlays + Stage + DMX/OSC)
 
-**EVENT RUNNER v3.0 PRO** là phần mềm desktop chạy trên Windows (Electron 33), giúp **1 kỹ thuật viên duy nhất** điều hành trọn vẹn **âm thanh, màn hình LED, đồ họa VJ 3 tầng, Overlays truyền hình, Stage Display cho MC và đèn sân khấu DMX Art-Net / sACN** hoàn toàn **offline**.
+**CSG event-runner** là phần mềm desktop chạy trên Windows (Electron 33), giúp **1 kỹ thuật viên duy nhất** điều hành trọn vẹn **âm thanh, màn hình LED, đồ họa VJ 3 tầng, Overlays truyền hình, Stage Display cho MC và đèn sân khấu DMX Art-Net / sACN** hoàn toàn **offline**.
 
 ---
 
