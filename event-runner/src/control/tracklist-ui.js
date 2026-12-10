@@ -49,6 +49,10 @@
 
       this.activePlaylistId = null;
       this.armedTrackId = null;
+      this.viewTab = 'list'; // 'list' | 'automix'
+      this.activeDeckSlot = 'A'; // 'A' | 'B'
+      this.deckSlots = { A: null, B: null };
+      this.xfadeAnim = { active: false, from: 0, to: 0, startMs: 0, durMs: 1500 };
       this.searchQuery = '';
       this.sortMode = 'manual'; // 'manual' | 'title-asc' | 'dur-asc' | 'dur-desc'
       this.draggedTrackId = null;
@@ -93,10 +97,18 @@
       if (!proj.trackListConfig || typeof proj.trackListConfig !== 'object') {
         proj.trackListConfig = this.logic.createDefaultTrackListConfig(proj.trackListConfig);
       }
+      if (!Array.isArray(proj.automixQueue)) {
+        proj.automixQueue = [];
+      }
       if (!this.activePlaylistId || !proj.playlists.some((p) => p.id === this.activePlaylistId)) {
         this.activePlaylistId = proj.playlists[0].id;
       }
       return proj;
+    }
+
+    getAutomixQueue() {
+      const proj = this.ensureDataShape();
+      return proj ? proj.automixQueue : [];
     }
 
     getConfig() {
@@ -119,7 +131,17 @@
       const lists = this.getPlaylists();
       for (const pl of lists) {
         const idx = pl.tracks.findIndex((t) => t.id === trackId);
-        if (idx >= 0) return { playlist: pl, track: pl.tracks[idx], index: idx };
+        if (idx >= 0) return { playlist: pl, track: pl.tracks[idx], index: idx, isAutomix: false };
+      }
+      const amx = this.getAutomixQueue();
+      const amxIdx = amx.findIndex((t) => t.id === trackId);
+      if (amxIdx >= 0) {
+        return {
+          playlist: { id: '__automix__', name: 'Automix', afterEnd: 'stop', tracks: amx },
+          track: amx[amxIdx],
+          index: amxIdx,
+          isAutomix: true
+        };
       }
       return null;
     }
@@ -218,6 +240,42 @@
         });
       }
 
+      // Chuyển tab Track List <-> Automix
+      const tabListBtn = this.$('tl-view-tab-list');
+      const tabAmxBtn = this.$('tl-view-tab-automix');
+      if (tabListBtn) tabListBtn.addEventListener('click', () => this.setViewTab('list'));
+      if (tabAmxBtn) tabAmxBtn.addEventListener('click', () => this.setViewTab('automix'));
+
+      const btnSendAmx = this.$('tl-btn-send-automix');
+      if (btnSendAmx) {
+        btnSendAmx.addEventListener('click', () => {
+          const armed = this.getArmedTrack();
+          if (!armed) {
+            this.showBanner('Hãy chọn 1 bài nhạc trong Track List rồi bấm "＋ Automix".');
+            return;
+          }
+          this.addTrackToAutomix(armed);
+        });
+      }
+
+      const btnAmxToggle = this.$('tl-amx-toggle');
+      if (btnAmxToggle) btnAmxToggle.addEventListener('click', () => this.toggleAutomixPlayback());
+      const btnAmxNext = this.$('tl-amx-next');
+      if (btnAmxNext) btnAmxNext.addEventListener('click', () => this.playNextAutomixTrack('Automix (chuyển tay)'));
+      const btnAmxMixNow = this.$('tl-amx-mix-now');
+      if (btnAmxMixNow) btnAmxMixNow.addEventListener('click', () => this.playNextAutomixTrack('Mix A↔B'));
+      const btnAmxAdd = this.$('tl-amx-add');
+      if (btnAmxAdd) btnAmxAdd.addEventListener('click', () => this.pickAndAddAutomixFiles());
+      const btnAmxClear = this.$('tl-amx-clear');
+      if (btnAmxClear) btnAmxClear.addEventListener('click', () => this.clearAutomixQueue());
+      const chkAmxLoop = this.$('tl-amx-loop');
+      if (chkAmxLoop) {
+        chkAmxLoop.addEventListener('change', (e) => {
+          this.getConfig().automixLoop = Boolean(e.target.checked);
+          this.scheduleAutosave();
+        });
+      }
+
       // Nút thao tác bài nhạc
       const btnAddTracks = this.$('tl-btn-add-tracks');
       if (btnAddTracks) {
@@ -300,7 +358,11 @@
           }
           const paths = this.extractDroppedPaths(e);
           if (paths.length > 0) {
-            this.addAudioFilesByPaths(paths);
+            if (this.viewTab === 'automix') {
+              this.addAudioFilesToAutomix(paths);
+            } else {
+              this.addAudioFilesByPaths(paths);
+            }
           }
         });
       }
@@ -317,6 +379,25 @@
 
       const btnFade3s = this.$('tl-ctrl-fade3s');
       if (btnFade3s) btnFade3s.addEventListener('click', () => this.fadeOut3s());
+
+      const btnLoop = this.$('tl-ctrl-loop');
+      if (btnLoop) {
+        btnLoop.addEventListener('click', () => {
+          const cfg = this.getConfig();
+          cfg.loopTrack = !cfg.loopTrack;
+          this.scheduleAutosave();
+          this.renderOptions();
+          this.renderNowPlayingStatic();
+          this.showBanner(cfg.loopTrack
+            ? (cfg.automix ? 'Loop + Automix: Lặp vòng liên tục cả Playlist.' : 'Loop nhạc: ĐANG BẬT — tự động lặp lại bài hiện tại.')
+            : 'Loop nhạc: Đã tắt.');
+        });
+      }
+
+      const btnAutomix = this.$('tl-ctrl-automix');
+      if (btnAutomix) {
+        btnAutomix.addEventListener('click', () => this.toggleAutomixPlayback());
+      }
 
       // Thanh tiến độ (chỉ cho tua khi giữ Alt hoặc bật "Cho phép tua")
       const seekRange = this.$('tl-now-seek');
@@ -475,19 +556,27 @@
       const lists = this.getPlaylists();
       const pl = this.getActivePlaylist();
       if (!pl) return;
+      this.pushUndo();
       if (lists.length <= 1) {
-        this.showBanner('Cần giữ lại ít nhất 1 Playlist trong dự án.');
+        if (pl.tracks.length === 0) {
+          this.showBanner(`Playlist "${pl.name}" đang trống.`);
+          return;
+        }
+        pl.tracks.length = 0;
+        this.armedTrackId = null;
+        this.scheduleAutosave();
+        this.render();
+        this.showBanner(`Đã xóa sạch nhạc trong Playlist "${pl.name}" — bấm Ctrl+Z để hoàn tác.`);
         return;
       }
-      const ok = window.confirm(`Xóa Playlist "${pl.name}" (${pl.tracks.length} bài nhạc)?`);
-      if (!ok) return;
-      this.pushUndo();
+      const deletedName = pl.name;
       const idx = lists.findIndex((p) => p.id === pl.id);
       if (idx >= 0) lists.splice(idx, 1);
       this.activePlaylistId = lists[Math.max(0, idx - 1)].id;
       this.armedTrackId = null;
       this.scheduleAutosave();
       this.render();
+      this.showBanner(`Đã xóa Playlist "${deletedName}" — bấm Ctrl+Z để hoàn tác.`);
     }
 
     // =========================================================================
@@ -768,6 +857,34 @@
       track.status = 'playing';
       track.playedAt = formatClockTime(now);
       this.armedTrackId = track.id;
+      this._automixFiredTrackId = null;
+      this._automixCooldownUntilMs = performance.now() + 1800;
+
+      // Luân phiên Deck A ↔ Deck B và trượt Crossfader mượt khi phát bài Automix
+      if (found.isAutomix) {
+        const prevSlot = this.activeDeckSlot;
+        const prevTrack = this.deckSlots[prevSlot];
+        const shouldFlip = Boolean(prevTrack && prevTrack.id !== track.id);
+        const nextSlot = shouldFlip ? (prevSlot === 'A' ? 'B' : 'A') : prevSlot;
+        this.activeDeckSlot = nextSlot;
+        this.deckSlots[nextSlot] = track;
+
+        const otherSlot = nextSlot === 'A' ? 'B' : 'A';
+        const nextQueued = this.getNextAutomixTrack(found.index);
+        this.deckSlots[otherSlot] = (nextQueued && nextQueued.id !== track.id) ? nextQueued : null;
+
+        const targetPos = nextSlot === 'A' ? 0 : 100;
+        const xfEl = this.$('tl-amx-xfader');
+        const curPos = xfEl ? Number(xfEl.value) : (prevSlot === 'A' ? 0 : 100);
+        const cfMs = Math.max(200, (Number(cfg.crossfadeSec) || 1.5) * 1000);
+        if (shouldFlip) {
+          this.xfadeAnim = { active: true, from: curPos, to: targetPos, startMs: performance.now(), durMs: cfMs };
+        } else if (xfEl) {
+          this.xfadeAnim.active = false;
+          xfEl.value = String(targetPos);
+        }
+        this.renderDualDecks();
+      }
 
       this.appendPlaybackLog(track.title, triggerSource, now);
       window.api.appendShowLog(`TRACK LIST (${triggerSource}): ${track.title} [${playlist.name}]`);
@@ -826,20 +943,338 @@
       this.onPlaybackChanged('fade3s', null);
     }
 
+    setViewTab(tab) {
+      this.viewTab = tab === 'automix' ? 'automix' : 'list';
+      const tabList = this.$('tl-view-tab-list');
+      const tabAmx = this.$('tl-view-tab-automix');
+      const paneList = this.$('tl-main-list-view');
+      const paneAmx = this.$('tl-automix-view');
+      if (tabList) tabList.classList.toggle('active', this.viewTab === 'list');
+      if (tabAmx) tabAmx.classList.toggle('active', this.viewTab === 'automix');
+      if (paneList) paneList.classList.toggle('hidden', this.viewTab !== 'list');
+      if (paneAmx) paneAmx.classList.toggle('hidden', this.viewTab !== 'automix');
+      if (this.viewTab === 'automix') {
+        this.renderAutomixQueue();
+      }
+    }
+
+    addTrackToAutomix(sourceTrack) {
+      if (!sourceTrack || !sourceTrack.file) return;
+      const queue = this.getAutomixQueue();
+      const copy = this.logic.normalizeTrack({
+        title: sourceTrack.title,
+        file: sourceTrack.file,
+        duration: sourceTrack.duration || 0,
+        vol: sourceTrack.vol ?? 100,
+        startAt: sourceTrack.startAt || 0,
+        endAt: sourceTrack.endAt || 0,
+        status: 'idle'
+      });
+      queue.push(copy);
+      this.scheduleAutosave();
+      this.renderAutomixQueue();
+      this.enqueueDurationProbe([copy]);
+      this.showBanner(`Đã thêm "${copy.title}" vào hàng đợi Automix (${queue.length} bài).`);
+    }
+
+    async pickAndAddAutomixFiles() {
+      if (typeof window.api.pickAudios !== 'function') return;
+      const files = await window.api.pickAudios();
+      if (!files || files.length === 0) return;
+      await this.addAudioFilesToAutomix(files);
+    }
+
+    async addAudioFilesToAutomix(filePaths) {
+      if (!Array.isArray(filePaths) || filePaths.length === 0) return;
+      const audioPaths = filePaths.filter((p) => this.logic.detectMediaKind(p) === 'audio');
+      if (audioPaths.length === 0) {
+        this.showBanner('Automix chỉ nhận tệp âm thanh (MP3, WAV, M4A, AAC, OGG, FLAC, OPUS).');
+        return;
+      }
+      const queue = this.getAutomixQueue();
+      const added = [];
+      for (const filePath of audioPaths) {
+        const stem = window.api.fileStem(filePath) || window.api.baseName(filePath) || 'Bài nhạc mới';
+        const tr = this.logic.normalizeTrack({
+          title: stem,
+          file: filePath,
+          duration: 0,
+          vol: 100,
+          status: 'idle'
+        });
+        queue.push(tr);
+        added.push(tr);
+      }
+      this.scheduleAutosave();
+      await this.verifyAllMediaFiles();
+      this.renderAutomixQueue();
+      this.enqueueDurationProbe(added);
+      this.showBanner(`Đã thêm ${added.length} bài nhạc vào hàng đợi Automix.`);
+    }
+
+    moveAutomixTrack(idx, delta) {
+      const queue = this.getAutomixQueue();
+      const target = idx + delta;
+      if (idx < 0 || target < 0 || idx >= queue.length || target >= queue.length) return;
+      const [item] = queue.splice(idx, 1);
+      queue.splice(target, 0, item);
+      this.scheduleAutosave();
+      this.renderAutomixQueue();
+    }
+
+    removeAutomixTrack(idx) {
+      const queue = this.getAutomixQueue();
+      if (idx < 0 || idx >= queue.length) return;
+      const [removed] = queue.splice(idx, 1);
+      if (removed) {
+        if (this.deckSlots.A && this.deckSlots.A.id === removed.id) this.deckSlots.A = null;
+        if (this.deckSlots.B && this.deckSlots.B.id === removed.id) this.deckSlots.B = null;
+      }
+      if (queue.length === 0) {
+        this.getConfig().automix = false;
+        this.deckSlots = { A: null, B: null };
+        this.xfadeAnim.active = false;
+      }
+      this.scheduleAutosave();
+      this.renderOptions();
+      this.renderAutomixQueue();
+    }
+
+    clearAutomixQueue() {
+      const queue = this.getAutomixQueue();
+      queue.length = 0;
+      this.getConfig().automix = false;
+      this._automixFiredTrackId = null;
+      this.deckSlots = { A: null, B: null };
+      this.xfadeAnim.active = false;
+      const xfEl = this.$('tl-amx-xfader');
+      if (xfEl) xfEl.value = '0';
+      this.scheduleAutosave();
+      this.renderOptions();
+      this.renderAutomixQueue();
+      this.showBanner('Đã xóa toàn bộ hàng đợi Automix.');
+    }
+
+    toggleAutomixPlayback() {
+      const cfg = this.getConfig();
+      const queue = this.getAutomixQueue();
+      if (!cfg.automix) {
+        if (queue.length === 0) {
+          this.setViewTab('automix');
+          this.showBanner('Hàng đợi Automix đang trống — hãy thêm nhạc vào tab Automix trước.');
+          return;
+        }
+        cfg.automix = true;
+        this._automixFiredTrackId = null;
+        this.scheduleAutosave();
+        const info = this.audioEngine.getCurrentTrackInfo();
+        const playingInAmx = info.playing && queue.some((t) => t.id === info.trackId);
+        if (!playingInAmx) {
+          this.playTrackById(queue[0].id, 'Automix');
+        }
+        this.renderOptions();
+        this.renderAutomixQueue();
+        const cf = Math.max(1.2, Number(cfg.crossfadeSec) || 1.5).toFixed(1);
+        this.showBanner(`Automix: ĐANG CHẠY (${queue.length} bài · Crossfade ${cf}s).`);
+      } else {
+        cfg.automix = false;
+        this._automixFiredTrackId = null;
+        this.scheduleAutosave();
+        this.renderOptions();
+        this.renderAutomixQueue();
+        this.showBanner('Automix: Đã dừng tự động trộn bài.');
+      }
+    }
+
+    playNextAutomixTrack(triggerSource = 'Automix') {
+      const queue = this.getAutomixQueue();
+      if (queue.length === 0) {
+        this.showBanner('Hàng đợi Automix đang trống.');
+        return;
+      }
+      const info = this.audioEngine.getCurrentTrackInfo();
+      const curIdx = queue.findIndex((t) => t.id === info.trackId);
+      const next = this.getNextAutomixTrack(curIdx);
+      if (!next) {
+        this.getConfig().automix = false;
+        this.renderOptions();
+        this.renderAutomixQueue();
+        this.showBanner('Automix: Đã phát hết danh sách Automix.');
+        return;
+      }
+      this.playTrackById(next.id, triggerSource);
+    }
+
+    getNextAutomixTrack(currentIndex) {
+      const queue = this.getAutomixQueue();
+      if (!queue || queue.length === 0) return null;
+      if (currentIndex < 0) return queue[0];
+      if (currentIndex + 1 < queue.length) return queue[currentIndex + 1];
+      const cfg = this.getConfig();
+      const loopAmx = cfg.automixLoop !== false || Boolean(cfg.loopTrack);
+      return loopAmx ? queue[0] : null;
+    }
+
+    renderAutomixQueue() {
+      const queue = this.getAutomixQueue();
+      const cfg = this.getConfig();
+      const countEl = this.$('tl-automix-count');
+      if (countEl) countEl.textContent = String(queue.length);
+      const tabAmx = this.$('tl-view-tab-automix');
+      if (tabAmx) tabAmx.classList.toggle('is-running-amx', Boolean(cfg.automix));
+      const btnToggle = this.$('tl-amx-toggle');
+      if (btnToggle) {
+        btnToggle.textContent = cfg.automix ? '■ Dừng Automix' : '▶ Bắt đầu Automix';
+        btnToggle.classList.toggle('is-running', Boolean(cfg.automix));
+      }
+      const chkLoop = this.$('tl-amx-loop');
+      if (chkLoop) chkLoop.checked = cfg.automixLoop !== false;
+
+      const listEl = this.$('tl-automix-list');
+      const emptyEl = this.$('tl-automix-empty');
+      this.renderDualDecks();
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      if (emptyEl) emptyEl.classList.toggle('hidden', queue.length > 0);
+      if (queue.length === 0) return;
+
+      const info = this.audioEngine.getCurrentTrackInfo();
+      const activeId = info.origin === 'tracklist' && info.hasActiveDeck ? info.trackId : null;
+
+      queue.forEach((tr, idx) => {
+        const row = document.createElement('div');
+        const isCur = activeId === tr.id;
+        row.className = 'tl-amx-row' + (isCur ? ' is-playing' : '');
+
+        const idxEl = document.createElement('span');
+        idxEl.className = 'tl-amx-idx mono';
+        idxEl.textContent = String(idx + 1);
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'tl-amx-title';
+        titleEl.textContent = tr.title || 'Bài nhạc';
+        titleEl.title = tr.file || tr.title || '';
+
+        const durEl = document.createElement('span');
+        durEl.className = 'tl-amx-dur mono';
+        durEl.textContent = tr.duration > 0 ? this.logic.formatTime(tr.duration) : '--:--';
+
+        const acts = document.createElement('div');
+        acts.className = 'tl-amx-actions';
+
+        const mkBtn = (txt, title, cls, fn) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn btn-xs' + (cls ? ' ' + cls : '');
+          b.textContent = txt;
+          b.title = title;
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fn();
+          });
+          return b;
+        };
+
+        acts.appendChild(mkBtn(isCur && info.playing ? '❚❚' : '▶', 'Phát ngay bài này trong Automix', isCur ? 'btn-cyber' : '', () => {
+          if (isCur) {
+            const fadeSec = Math.max(0.4, Number(this.getConfig().crossfadeSec) || 1.5);
+            this.audioEngine.togglePauseActive(fadeSec);
+            this.renderNowPlayingStatic();
+            this.renderAutomixQueue();
+          } else {
+            this.playTrackById(tr.id, 'Automix');
+          }
+        }));
+        acts.appendChild(mkBtn('↑', 'Đẩy lên', '', () => this.moveAutomixTrack(idx, -1)));
+        acts.appendChild(mkBtn('↓', 'Đẩy xuống', '', () => this.moveAutomixTrack(idx, 1)));
+        acts.appendChild(mkBtn('✕', 'Bỏ khỏi Automix', 'btn-danger-ghost', () => this.removeAutomixTrack(idx)));
+
+        row.appendChild(idxEl);
+        row.appendChild(titleEl);
+        row.appendChild(durEl);
+        row.appendChild(acts);
+        row.addEventListener('dblclick', () => this.playTrackById(tr.id, 'Automix'));
+        listEl.appendChild(row);
+      });
+    }
+
+    renderDualDecks(liveInfo) {
+      const queue = this.getAutomixQueue();
+      const info = liveInfo || this.audioEngine.getCurrentTrackInfo();
+      const activeTrackId = info && info.origin === 'tracklist' && info.hasActiveDeck ? info.trackId : null;
+
+      // Tự nạp sẵn Deck A & B nếu đang trống mà hàng đợi Automix đã có bài
+      if (!this.deckSlots.A && queue.length > 0) {
+        this.deckSlots.A = queue[0];
+      }
+      if (!this.deckSlots.B && queue.length > 1) {
+        this.deckSlots.B = queue[1];
+      }
+
+      ['A', 'B'].forEach((slot) => {
+        const key = slot.toLowerCase();
+        const cardEl = this.$(`tl-deck-${key}`);
+        const stateEl = this.$(`tl-deck-${key}-state`);
+        const timeEl = this.$(`tl-deck-${key}-time`);
+        const titleEl = this.$(`tl-deck-${key}-title`);
+        const fillEl = this.$(`tl-deck-${key}-fill`);
+        if (!cardEl) return;
+
+        const tr = this.deckSlots[slot];
+        const isLive = Boolean(tr && activeTrackId === tr.id && info.playing);
+        const isPaused = Boolean(tr && activeTrackId === tr.id && info.paused);
+        const isFading = Boolean(this.xfadeAnim.active && slot !== this.activeDeckSlot && tr);
+
+        cardEl.classList.toggle('is-live', isLive);
+        cardEl.classList.toggle('is-fading', isFading);
+
+        if (titleEl) titleEl.textContent = tr ? (tr.title || 'Bài nhạc') : 'Chưa nạp bài';
+        if (stateEl) {
+          stateEl.textContent = isLive ? 'LIVE' : (isPaused ? 'TẠM DỪNG' : (isFading ? 'FADE OUT' : (tr ? 'SẴN SÀNG' : 'CHỜ')));
+        }
+        if (timeEl) {
+          if (isLive || isPaused) {
+            const rem = Math.max(0, (info.duration || 0) - (info.currentTime || 0));
+            timeEl.textContent = this.logic.formatCountdown(rem);
+          } else {
+            timeEl.textContent = tr && tr.duration > 0 ? this.logic.formatTime(tr.duration) : '--:--';
+          }
+        }
+        if (fillEl) {
+          if ((isLive || isPaused) && info.duration > 0) {
+            const pct = Math.max(0, Math.min(100, (info.currentTime / info.duration) * 100));
+            fillEl.style.width = `${pct.toFixed(1)}%`;
+          } else if (!isFading) {
+            fillEl.style.width = '0%';
+          }
+        }
+      });
+    }
+
     handleTrackEnded(ev) {
       if (!ev || !ev.trackId) return;
       const found = this.findTrackById(ev.trackId);
       if (!found) return;
-      const { playlist, track, index } = found;
+      const { playlist, track, index, isAutomix } = found;
       track.status = 'played';
       this.scheduleAutosave();
 
       if (ev.wasActive) {
-        if (playlist.afterEnd === 'loop') {
-          this.playTrackById(track.id, 'tự động (lặp)');
+        const cfg = this.getConfig();
+        if (isAutomix && cfg.automix) {
+          const nextTrack = this.getNextAutomixTrack(index);
+          if (nextTrack) {
+            this.playTrackById(nextTrack.id, 'Automix');
+            return;
+          }
+          cfg.automix = false;
+          this.renderOptions();
+        }
+        if (!isAutomix && (cfg.loopTrack || playlist.afterEnd === 'loop')) {
+          this.playTrackById(track.id, 'Loop');
           return;
         }
-        if (playlist.afterEnd === 'next' && index + 1 < playlist.tracks.length) {
+        if (!isAutomix && playlist.afterEnd === 'next' && index + 1 < playlist.tracks.length) {
           const nextTrack = playlist.tracks[index + 1];
           this.armedTrackId = nextTrack.id;
           this.playTrackById(nextTrack.id, 'tự động');
@@ -1082,6 +1517,39 @@
         }
         if (elapsedEl) elapsedEl.textContent = this.logic.formatTime(info.currentTime);
         if (durEl) durEl.textContent = this.logic.formatTime(info.duration);
+
+        // 2b. VirtualDJ Automix & Seamless Loop: trộn sớm đúng bằng thời gian Crossfade trước khi hết bài
+        if (
+          info.playing &&
+          info.origin === 'tracklist' &&
+          info.trackId &&
+          info.duration > 3 &&
+          nowMs >= (this._automixCooldownUntilMs || 0) &&
+          this._automixFiredTrackId !== info.trackId
+        ) {
+          const cfg = this.getConfig();
+          const found = this.findTrackById(info.trackId);
+          if (found) {
+            const { playlist, track, index, isAutomix } = found;
+            if (isAutomix && cfg.automix) {
+              const mixLead = Math.min(Math.max(1.2, Number(cfg.crossfadeSec) || 2.0), info.duration * 0.4);
+              if (remain <= mixLead && remain > 0.12) {
+                const nextTrack = this.getNextAutomixTrack(index);
+                if (nextTrack) {
+                  this._automixFiredTrackId = info.trackId;
+                  track.status = 'played';
+                  this.playTrackById(nextTrack.id, 'Automix');
+                }
+              }
+            } else if (!isAutomix && (cfg.loopTrack || playlist.afterEnd === 'loop')) {
+              const loopLead = Math.min(Math.max(0.6, Math.min(Number(cfg.crossfadeSec) || 1.2, 2.0)), info.duration * 0.35);
+              if (remain <= loopLead && remain > 0.1) {
+                this._automixFiredTrackId = info.trackId;
+                this.playTrackById(track.id, 'Loop');
+              }
+            }
+          }
+        }
       } else {
         if (cdEl) {
           cdEl.textContent = '-00:00';
@@ -1091,6 +1559,18 @@
         if (seekEl && !this.isSeekingBar) seekEl.value = '0';
         if (elapsedEl) elapsedEl.textContent = '00:00';
         if (durEl) durEl.textContent = '00:00';
+      }
+
+      // 2c. Cập nhật 2 Deck A/B + trượt Crossfader mượt khi đang chuyển bài Automix
+      if (this.xfadeAnim.active) {
+        const xfEl = this.$('tl-amx-xfader');
+        const t = Math.min(1, (nowMs - this.xfadeAnim.startMs) / Math.max(100, this.xfadeAnim.durMs));
+        const val = this.xfadeAnim.from + (this.xfadeAnim.to - this.xfadeAnim.from) * t;
+        if (xfEl) xfEl.value = String(Math.round(val));
+        if (t >= 1) this.xfadeAnim.active = false;
+      }
+      if (this.viewTab === 'automix') {
+        this.renderDualDecks(info);
       }
 
       // 3. Cập nhật đồng hồ thời gian thực mỗi 250ms
@@ -1215,6 +1695,11 @@
       if (chkCue) chkCue.checked = Boolean(cfg.fadeTrackOnCueAudio);
       const chkSeek = this.$('tl-opt-allow-seek');
       if (chkSeek) chkSeek.checked = Boolean(cfg.allowSeek);
+      const btnLoop = this.$('tl-ctrl-loop');
+      if (btnLoop) btnLoop.classList.toggle('is-active', Boolean(cfg.loopTrack));
+      const btnAutomix = this.$('tl-ctrl-automix');
+      if (btnAutomix) btnAutomix.classList.toggle('is-active', Boolean(cfg.automix));
+      this.renderAutomixQueue();
       this.syncSeekLockVisuals();
     }
 

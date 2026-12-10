@@ -318,10 +318,12 @@
               <button id="btn-sw-ftb" class="btn btn-sm btn-sw-ftb" title="Đen màn LED (FTB)">FTB</button>
             </div>
             <div class="switcher-ov-group">
-              <button id="btn-sw-ov1" class="btn btn-sm btn-ov" data-ov="1" title="Bật/tắt Lower Third (Alt+1)">OV1</button>
-              <button id="btn-sw-ov2" class="btn btn-sm btn-ov" data-ov="2" title="Bật/tắt Logo góc (Alt+2)">OV2</button>
-              <button id="btn-sw-ov3" class="btn btn-sm btn-ov" data-ov="3" title="Bật/tắt Đồng hồ (Alt+3)">OV3</button>
-              <button id="btn-sw-ov4" class="btn btn-sm btn-ov" data-ov="4" title="Bật/tắt Chữ chạy (Alt+4)">OV4</button>
+              <button id="btn-sw-ov1" class="btn btn-sm btn-ov" data-ov="1" title="Bật/tắt Lower Third (Alt+1 · Chuột phải để sửa)">OV1</button>
+              <button id="btn-sw-ov2" class="btn btn-sm btn-ov" data-ov="2" title="Bật/tắt Logo góc (Alt+2 · Chuột phải để sửa)">OV2</button>
+              <button id="btn-sw-ov3" class="btn btn-sm btn-ov" data-ov="3" title="Bật/tắt Đồng hồ (Alt+3 · Chuột phải để sửa)">OV3</button>
+              <button id="btn-sw-ov4" class="btn btn-sm btn-ov" data-ov="4" title="Bật/tắt Chữ chạy (Alt+4 · Chuột phải để sửa)">OV4</button>
+              <button id="btn-sw-ov-all-off" class="btn btn-sm btn-ov-alloff" title="vMix All Off — Tắt đồng loạt cả 4 lớp Overlay">All Off</button>
+              <button id="btn-sw-ov-open" class="btn btn-sm" title="Mở nhanh bảng chỉnh sửa 4 lớp Overlay (vMix)">Sửa OV</button>
             </div>
           </div>
 
@@ -501,79 +503,143 @@
         </div>
         <!-- ==================== TRACK LIST NHẠC THỦ CÔNG + ĐỒNG HỒ CHƯƠNG TRÌNH ==================== -->
         <div id="tracklist-workspace" class="tracklist-workspace">
-          <!-- TRÁI: TRACK LIST ĐỘC LẬP VỚI CUE -->
+          <!-- TRÁI: TRACK LIST + TAB AUTOMIX KIỂU VIRTUALDJ -->
           <div id="tl-left-pane" class="tl-left-pane">
-            <div class="tl-header-bar">
-              <div class="tl-playlist-chips" id="tl-playlist-chips"></div>
-              <div class="tl-pl-actions">
-                <button type="button" id="tl-btn-add-playlist" class="btn btn-xs" title="Tạo Playlist mới (ví dụ: Karaoke, Trao giải, Dự phòng)">＋ List</button>
-                <button type="button" id="tl-btn-rename-playlist" class="btn btn-xs" title="Đổi tên Playlist hiện tại">✎</button>
-                <button type="button" id="tl-btn-del-playlist" class="btn btn-xs" title="Xóa Playlist hiện tại">✕</button>
+            <div class="tl-view-tabs" role="tablist" aria-label="Chuyển đổi Track List và Automix">
+              <button type="button" id="tl-view-tab-list" class="tl-view-tab active" data-tl-view="list">Track List</button>
+              <button type="button" id="tl-view-tab-automix" class="tl-view-tab" data-tl-view="automix">
+                <span>Automix</span>
+                <span id="tl-automix-count" class="tl-amx-badge mono">0</span>
+              </button>
+            </div>
+
+            <div id="tl-main-list-view" class="tl-view-pane active">
+              <div class="tl-header-bar">
+                <div class="tl-playlist-chips" id="tl-playlist-chips"></div>
+                <div class="tl-pl-actions">
+                  <button type="button" id="tl-btn-add-playlist" class="btn btn-xs" title="Tạo Playlist mới (ví dụ: Karaoke, Trao giải, Dự phòng)">＋ List</button>
+                  <button type="button" id="tl-btn-rename-playlist" class="btn btn-xs" title="Đổi tên Playlist hiện tại">✎</button>
+                  <button type="button" id="tl-btn-del-playlist" class="btn btn-xs" title="Xóa Playlist hiện tại">✕</button>
+                </div>
+              </div>
+
+              <div class="tl-toolbar">
+                <div class="tl-toolbar-group">
+                  <button type="button" id="tl-btn-add-tracks" class="btn btn-xs btn-cyber" title="Chọn nhiều file nhạc (MP3, WAV, M4A, FLAC, OGG) hoặc kéo thả từ Windows">＋ Thêm nhạc</button>
+                  <button type="button" id="tl-btn-send-automix" class="btn btn-xs btn-emerald-ghost" title="Đưa bài đang chọn vào hàng đợi Automix">＋ Automix</button>
+                  <button type="button" id="tl-btn-move-up" class="btn btn-xs" title="Đẩy bài đang chọn lên">↑</button>
+                  <button type="button" id="tl-btn-move-down" class="btn btn-xs" title="Đẩy bài đang chọn xuống">↓</button>
+                  <button type="button" id="tl-btn-dup-track" class="btn btn-xs" title="Nhân đôi bài đang chọn">Nhân đôi</button>
+                  <button type="button" id="tl-btn-del-track" class="btn btn-xs btn-danger-ghost" title="Xóa bài đang chọn">Xóa</button>
+                  <button type="button" id="tl-btn-reset-status" class="btn btn-xs" title="Đặt lại trạng thái chưa phát cho cả danh sách">↺ Trạng thái</button>
+                </div>
+                <div class="tl-toolbar-group tl-toolbar-right">
+                  <select id="tl-after-end" class="tl-select" title="Hành vi khi hết bài nhạc trong Playlist">
+                    <option value="stop">Hết bài: Dừng</option>
+                    <option value="next">Hết bài: Bài kế</option>
+                    <option value="loop">Hết bài: Lặp bài</option>
+                  </select>
+                  <select id="tl-sort" class="tl-select" title="Sắp xếp hiển thị">
+                    <option value="manual">Thứ tự tay</option>
+                    <option value="title-asc">Tên A→Z</option>
+                    <option value="dur-asc">Thời lượng ↑</option>
+                    <option value="dur-desc">Thời lượng ↓</option>
+                  </select>
+                  <input type="text" id="tl-search" class="tl-search" placeholder="Tìm bài..." title="Lọc nhanh theo tên bài hoặc ghi chú">
+                </div>
+              </div>
+
+              <div class="tl-mix-options">
+                <label class="tl-cf-control" title="Thời gian chuyển mượt giữa hai bài nhạc (0–5 giây)">
+                  <span>Crossfade: <b id="tl-crossfade-v" class="mono">1.5s</b></span>
+                  <input type="range" id="tl-crossfade" min="0" max="5" step="0.1" value="1.5">
+                </label>
+                <label class="tl-chk-pill" title="Khi bấm phát bài mới thì tự động tắt dần bài đang phát">
+                  <input type="checkbox" id="tl-opt-fade-current" checked>
+                  <span>Tắt bài cũ khi phát bài mới</span>
+                </label>
+                <label class="tl-chk-pill" title="Khi bấm GO một Cue có gắn file nhạc thì tự tắt dần nhạc Track List">
+                  <input type="checkbox" id="tl-opt-fade-on-cue" checked>
+                  <span>Tắt Track List khi GO Cue có nhạc</span>
+                </label>
+                <label class="tl-chk-pill" title="Cho phép bấm hoặc kéo thanh tiến trình để tua nhạc trực tiếp (bỏ chọn để khóa tua an toàn khi chạy show)">
+                  <input type="checkbox" id="tl-opt-allow-seek" checked>
+                  <span>Cho phép tua</span>
+                </label>
+              </div>
+
+              <div class="tl-table-scroll">
+                <table class="tl-table">
+                  <thead>
+                    <tr>
+                      <th class="tl-col-num">#</th>
+                      <th class="tl-col-title">Tên bài nhạc</th>
+                      <th class="tl-col-dur">TL</th>
+                      <th class="tl-col-note">Ghi chú</th>
+                      <th class="tl-col-plan" title="Giờ dự kiến phát (HH:mm)">Kế hoạch</th>
+                      <th class="tl-col-actual" title="Giờ phát thực tế & độ lệch lịch">Thực tế</th>
+                      <th class="tl-col-status" title="Trạng thái phát">TT</th>
+                      <th class="tl-col-play">▶</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tl-table-body"></tbody>
+                </table>
+                <div id="tl-empty-state" class="tl-empty-state">
+                  Kéo thả file nhạc vào đây hoặc bấm "＋ Thêm nhạc" để tạo danh sách phát thủ công.
+                </div>
               </div>
             </div>
 
-            <div class="tl-toolbar">
-              <div class="tl-toolbar-group">
-                <button type="button" id="tl-btn-add-tracks" class="btn btn-xs btn-cyber" title="Chọn nhiều file nhạc (MP3, WAV, M4A, FLAC, OGG) hoặc kéo thả từ Windows">＋ Thêm nhạc</button>
-                <button type="button" id="tl-btn-move-up" class="btn btn-xs" title="Đẩy bài đang chọn lên">↑</button>
-                <button type="button" id="tl-btn-move-down" class="btn btn-xs" title="Đẩy bài đang chọn xuống">↓</button>
-                <button type="button" id="tl-btn-dup-track" class="btn btn-xs" title="Nhân đôi bài đang chọn">Nhân đôi</button>
-                <button type="button" id="tl-btn-del-track" class="btn btn-xs btn-danger-ghost" title="Xóa bài đang chọn">Xóa</button>
-                <button type="button" id="tl-btn-reset-status" class="btn btn-xs" title="Đặt lại trạng thái chưa phát cho cả danh sách">↺ Trạng thái</button>
-              </div>
-              <div class="tl-toolbar-group tl-toolbar-right">
-                <select id="tl-after-end" class="tl-select" title="Hành vi khi hết bài nhạc trong Playlist">
-                  <option value="stop">Hết bài: Dừng</option>
-                  <option value="next">Hết bài: Bài kế</option>
-                  <option value="loop">Hết bài: Lặp bài</option>
-                </select>
-                <select id="tl-sort" class="tl-select" title="Sắp xếp hiển thị">
-                  <option value="manual">Thứ tự tay</option>
-                  <option value="title-asc">Tên A→Z</option>
-                  <option value="dur-asc">Thời lượng ↑</option>
-                  <option value="dur-desc">Thời lượng ↓</option>
-                </select>
-                <input type="text" id="tl-search" class="tl-search" placeholder="Tìm bài..." title="Lọc nhanh theo tên bài hoặc ghi chú">
-              </div>
-            </div>
+            <!-- TAB 2: AUTOMIX QUEUE RIÊNG BIỆT + 2 DECK A/B (KIỂU VIRTUALDJ) -->
+            <div id="tl-automix-view" class="tl-view-pane hidden">
+              <!-- Cụm 2 Deck A / B + Crossfader tự trượt -->
+              <div id="tl-dual-decks" class="tl-dual-decks">
+                <div id="tl-deck-a" class="tl-deck-card is-deck-a">
+                  <div class="tl-deck-head">
+                    <span class="tl-deck-tag">DECK A</span>
+                    <span id="tl-deck-a-state" class="tl-deck-state">CHỜ</span>
+                    <span id="tl-deck-a-time" class="tl-deck-time mono">--:--</span>
+                  </div>
+                  <div id="tl-deck-a-title" class="tl-deck-title">Chưa nạp bài</div>
+                  <div class="tl-deck-bar"><div id="tl-deck-a-fill" class="tl-deck-fill"></div></div>
+                </div>
 
-            <div class="tl-mix-options">
-              <label class="tl-cf-control" title="Thời gian chuyển mượt giữa hai bài nhạc (0–5 giây)">
-                <span>Crossfade: <b id="tl-crossfade-v" class="mono">1.5s</b></span>
-                <input type="range" id="tl-crossfade" min="0" max="5" step="0.1" value="1.5">
-              </label>
-              <label class="tl-chk-pill" title="Khi bấm phát bài mới thì tự động tắt dần bài đang phát">
-                <input type="checkbox" id="tl-opt-fade-current" checked>
-                <span>Tắt bài cũ khi phát bài mới</span>
-              </label>
-              <label class="tl-chk-pill" title="Khi bấm GO một Cue có gắn file nhạc thì tự tắt dần nhạc Track List">
-                <input type="checkbox" id="tl-opt-fade-on-cue" checked>
-                <span>Tắt Track List khi GO Cue có nhạc</span>
-              </label>
-              <label class="tl-chk-pill" title="Cho phép bấm hoặc kéo thanh tiến trình để tua nhạc trực tiếp (bỏ chọn để khóa tua an toàn khi chạy show)">
-                <input type="checkbox" id="tl-opt-allow-seek" checked>
-                <span>Cho phép tua</span>
-              </label>
-            </div>
+                <div class="tl-deck-xfader-box">
+                  <button type="button" id="tl-amx-mix-now" class="btn btn-xs btn-cyber tl-xf-btn" title="Crossfade trộn mượt giữa Deck A và Deck B ngay">Mix A↔B</button>
+                  <div class="tl-xf-track-wrap">
+                    <span class="tl-xf-lbl">A</span>
+                    <input type="range" id="tl-amx-xfader" class="tl-xf-slider" min="0" max="100" value="0" title="Vị trí trộn giữa Deck A (0) và Deck B (100)">
+                    <span class="tl-xf-lbl">B</span>
+                  </div>
+                </div>
 
-            <div class="tl-table-scroll">
-              <table class="tl-table">
-                <thead>
-                  <tr>
-                    <th class="tl-col-num">#</th>
-                    <th class="tl-col-title">Tên bài nhạc</th>
-                    <th class="tl-col-dur">TL</th>
-                    <th class="tl-col-note">Ghi chú</th>
-                    <th class="tl-col-plan" title="Giờ dự kiến phát (HH:mm)">Kế hoạch</th>
-                    <th class="tl-col-actual" title="Giờ phát thực tế & độ lệch lịch">Thực tế</th>
-                    <th class="tl-col-status" title="Trạng thái phát">TT</th>
-                    <th class="tl-col-play">▶</th>
-                  </tr>
-                </thead>
-                <tbody id="tl-table-body"></tbody>
-              </table>
-              <div id="tl-empty-state" class="tl-empty-state">
-                Kéo thả file nhạc vào đây hoặc bấm "＋ Thêm nhạc" để tạo danh sách phát thủ công.
+                <div id="tl-deck-b" class="tl-deck-card is-deck-b">
+                  <div class="tl-deck-head">
+                    <span class="tl-deck-tag">DECK B</span>
+                    <span id="tl-deck-b-state" class="tl-deck-state">CHỜ</span>
+                    <span id="tl-deck-b-time" class="tl-deck-time mono">--:--</span>
+                  </div>
+                  <div id="tl-deck-b-title" class="tl-deck-title">Chưa nạp bài</div>
+                  <div class="tl-deck-bar"><div id="tl-deck-b-fill" class="tl-deck-fill"></div></div>
+                </div>
+              </div>
+
+              <div class="tl-amx-toolbar">
+                <button type="button" id="tl-amx-toggle" class="btn btn-xs btn-emerald-ghost">▶ Bắt đầu Automix</button>
+                <button type="button" id="tl-amx-next" class="btn btn-xs" title="Crossfade trộn sang bài tiếp theo trong hàng đợi Automix ngay">Trộn bài kế</button>
+                <button type="button" id="tl-amx-add" class="btn btn-xs btn-cyber" title="Chọn thêm file nhạc trực tiếp vào hàng đợi Automix">＋ Thêm nhạc</button>
+                <label class="tl-chk-pill" title="Hết bài cuối trong Automix sẽ tự động quay vòng về bài đầu">
+                  <input type="checkbox" id="tl-amx-loop" checked>
+                  <span>Lặp vòng</span>
+                </label>
+                <button type="button" id="tl-amx-clear" class="btn btn-xs btn-danger-ghost tl-amx-clear-btn" title="Xóa toàn bộ hàng đợi Automix">Xóa list</button>
+              </div>
+              <div class="tl-amx-hint">Chỉ các bài nằm trong danh sách dưới đây mới được Automix tự động trộn nối tiếp theo thời gian Crossfade.</div>
+              <div class="tl-table-scroll tl-amx-scroll">
+                <div id="tl-automix-list" class="tl-automix-list"></div>
+                <div id="tl-automix-empty" class="tl-empty-state">
+                  Chưa có bài nào trong Automix. Bấm <strong>＋ Automix</strong> ở tab Track List hoặc kéo thả file nhạc vào đây.
+                </div>
               </div>
             </div>
           </div>
@@ -615,8 +681,10 @@
               <div class="tl-transport-row">
                 <button type="button" id="tl-ctrl-restart" class="btn btn-xs" title="Phát lại từ đầu bài">⏮</button>
                 <button type="button" id="tl-ctrl-playpause" class="btn btn-xs btn-cyber tl-btn-pp" title="Phát / Tạm dừng (Shift+P hoặc K)">▶</button>
-                <button type="button" id="tl-ctrl-stop" class="btn btn-xs" title="Dừng ngay">⏹</button>
-                <button type="button" id="tl-ctrl-fade3s" class="btn btn-xs btn-amber-ghost tl-btn-fade3" title="Tắt dần bài đang phát trong 3 giây (Shift+F)">Tắt dần 3s</button>
+                <button type="button" id="tl-ctrl-stop" class="btn btn-xs" title="Dừng mượt theo thời gian Crossfade">⏹</button>
+                <button type="button" id="tl-ctrl-loop" class="btn btn-xs tl-btn-mode" title="Lặp lại bài đang phát (hoặc lặp vòng cả Playlist khi bật kèm Automix)">Loop</button>
+                <button type="button" id="tl-ctrl-automix" class="btn btn-xs tl-btn-mode" title="Automix kiểu VirtualDJ: tự động crossfade chuyển sang bài tiếp theo trước khi hết bài">Automix</button>
+                <button type="button" id="tl-ctrl-fade3s" class="btn btn-xs btn-amber-ghost tl-btn-fade3" title="Tắt dần bài đang phát trong 3 giây (Shift+F)">Fade 3s</button>
               </div>
               <div id="tl-next-armed" class="tl-next-armed">Kế tiếp: —</div>
             </div>
@@ -1532,6 +1600,10 @@
             </label>
             <input type="text" id="ov1-title" placeholder="Tiêu đề chính">
             <input type="text" id="ov1-subtitle" placeholder="Chức danh / phụ đề">
+            <div class="ov1-presets-bar">
+              <div id="ov1-presets-list" class="ov1-presets-list"></div>
+              <button type="button" id="btn-ov1-save-preset" class="btn btn-xs btn-cyber" title="Lưu tên & chức danh hiện tại thành nút gọi nhanh 1 chạm">＋ Lưu preset</button>
+            </div>
             <div class="form-grid-2">
               <label class="field">
                 <span>Giao diện</span>
