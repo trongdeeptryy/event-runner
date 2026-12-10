@@ -739,6 +739,7 @@
 
     state.liveCueId = cue.id;
     state.liveCueSnapshot = JSON.parse(JSON.stringify(cue));
+    syncLiveVideoLoopButton();
     state.liveStartedAtMs = performance.now();
     state.ledVideoTelemetry.playing = false;
     bpmBeatTracker.reset();
@@ -1005,6 +1006,7 @@
     }
     state.liveCueId = null;
     state.liveCueSnapshot = null;
+    syncLiveVideoLoopButton();
     state.liveStartedAtMs = 0;
     state.ledVideoTelemetry.playing = false;
     state.ledVideoTelemetry.env = 0;
@@ -2189,6 +2191,41 @@
     }
   }
 
+  function syncLiveVideoLoopButton() {
+    const btn = $('btn-live-video-loop');
+    if (!btn) return;
+    const cue = getLiveCue() || getSelectedCue();
+    const isLoop = cue ? (cue.loop !== false) : false;
+    btn.classList.toggle('is-active', Boolean(cue && isLoop));
+    btn.setAttribute('aria-pressed', String(Boolean(cue && isLoop)));
+    btn.title = isLoop
+      ? 'Loop Video: ĐANG BẬT — Bấm để tắt lặp video'
+      : 'Loop Video: ĐANG TẮT — Bấm để bật lặp video liên tục';
+  }
+
+  function sendLiveVideoLoopIfActive(cue) {
+    syncLiveVideoLoopButton();
+    if (!cue || cue.id !== state.liveCueId) return;
+    const shouldLoop = cue.loop !== false;
+    if (state.liveCueSnapshot) {
+      state.liveCueSnapshot.loop = shouldLoop;
+    }
+    const localVid = getTopLivePreviewVideo();
+    if (localVid) {
+      localVid.loop = shouldLoop;
+      if (shouldLoop && localVid.ended) {
+        localVid.currentTime = 0;
+        localVid.play().catch(() => {});
+      }
+    }
+    if (!state.rehearsalMode) {
+      window.api.sendToLed({
+        type: 'video-loop',
+        loop: shouldLoop
+      });
+    }
+  }
+
   function cleanupPreviewLayerMedia(layerEl) {
     if (!layerEl) return;
     layerEl._destroyed = true;
@@ -2662,6 +2699,7 @@
     $('ed-dur').value = cue.dur;
     $('ed-fit').value = cue.fit;
     $('ed-loop').checked = cue.loop;
+    syncLiveVideoLoopButton();
     $('ed-vsound').checked = cue.vsound !== false;
     $('ed-vvol').value = cue.vvol ?? 100;
     $('ed-vvol-val').textContent = cue.vvol ?? 100;
@@ -4334,7 +4372,26 @@
       if (state.showMode) return;
       c.fit = ['contain', 'blur', 'cover', 'fill'].includes(el.value) ? el.value : 'contain';
     });
-    bindCueEdit('ed-loop', 'change', (c, el) => { if (!state.showMode) c.loop = el.checked; });
+    $('ed-loop').addEventListener('change', (e) => {
+      const cue = getSelectedCue();
+      if (!cue) return;
+      cue.loop = Boolean(e.target.checked);
+      scheduleAutosave();
+      sendLiveVideoLoopIfActive(cue);
+    });
+    if ($('btn-live-video-loop')) {
+      $('btn-live-video-loop').addEventListener('click', () => {
+        const cue = getLiveCue() || getSelectedCue();
+        if (!cue) return;
+        cue.loop = !(cue.loop !== false);
+        const sel = getSelectedCue();
+        if (sel && sel.id === cue.id && $('ed-loop')) {
+          $('ed-loop').checked = cue.loop;
+        }
+        scheduleAutosave();
+        sendLiveVideoLoopIfActive(cue);
+      });
+    }
     $('ed-vsound').addEventListener('change', (e) => {
       const cue = getSelectedCue();
       if (!cue) return;
@@ -4831,6 +4888,7 @@
     state.selectedIndex = state.project.cues.length > 0 ? 0 : -1;
     state.liveCueId = null;
     state.liveCueSnapshot = null;
+    syncLiveVideoLoopButton();
     scheduleAutosave();
     await verifyAllMediaFiles();
     refreshAllUi();
