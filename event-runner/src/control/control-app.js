@@ -3239,6 +3239,104 @@
   // VẼ WAVEFORM DECK TRUNG TÂM, BIỂU ĐỒ BASS & VÒNG LẶP 60 FPS
   // =========================================================================
 
+  const RTA_BANDS = 32;
+  const rtaSmooth = new Float32Array(RTA_BANDS);
+  const rtaPeaks = new Float32Array(RTA_BANDS);
+  const rtaPeakHold = new Float32Array(RTA_BANDS);
+  let rtaLastDbText = '-∞ dB';
+
+  function drawLiveRta(specBars, active, dtSec) {
+    const canvas = $('tl-rta-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Nền lưới dB (-6dB, -18dB, -36dB)
+    ctx.fillStyle = '#12141b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.lineWidth = 1;
+    [0.2, 0.5, 0.78].forEach((ratio) => {
+      const y = Math.round(h * ratio) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    });
+
+    const srcLen = Array.isArray(specBars) ? specBars.length : 0;
+    const safeDt = Math.min(Math.max(dtSec || 0.016, 0.005), 0.1);
+    const volScale = Number($('master-vol')?.value ?? 100) / 100;
+    let maxVal = 0;
+
+    const gap = 2;
+    const barW = Math.max(2, (w - gap * (RTA_BANDS - 1)) / RTA_BANDS);
+    const grad = ctx.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, '#10B981');
+    grad.addColorStop(0.62, '#10B981');
+    grad.addColorStop(0.82, '#F59E0B');
+    grad.addColorStop(1, '#EF4444');
+
+    for (let i = 0; i < RTA_BANDS; i++) {
+      let target = 0;
+      if (active && srcLen > 0) {
+        const s0 = Math.floor((i / RTA_BANDS) * srcLen);
+        const s1 = Math.max(s0 + 1, Math.floor(((i + 1) / RTA_BANDS) * srcLen));
+        let peakBin = 0;
+        for (let b = s0; b < s1 && b < srcLen; b++) {
+          const v = Number(specBars[b]) || 0;
+          if (v > peakBin) peakBin = v;
+        }
+        target = Math.min(1, peakBin * Math.max(0.25, volScale));
+      }
+
+      const prev = rtaSmooth[i];
+      const alpha = target > prev ? 0.62 : 0.22;
+      const val = prev + (target - prev) * alpha;
+      rtaSmooth[i] = val < 0.004 ? 0 : val;
+      if (rtaSmooth[i] > maxVal) maxVal = rtaSmooth[i];
+
+      if (rtaSmooth[i] >= rtaPeaks[i]) {
+        rtaPeaks[i] = rtaSmooth[i];
+        rtaPeakHold[i] = 0.28;
+      } else if (rtaPeakHold[i] > 0) {
+        rtaPeakHold[i] -= safeDt;
+      } else {
+        rtaPeaks[i] = Math.max(0, rtaPeaks[i] - safeDt * 0.65);
+      }
+
+      const x = i * (barW + gap);
+      const bh = Math.round(rtaSmooth[i] * (h - 3));
+      if (bh > 0) {
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, h - bh, barW, bh);
+      }
+
+      const py = Math.round(h - rtaPeaks[i] * (h - 3));
+      if (rtaPeaks[i] > 0.02) {
+        ctx.fillStyle = rtaPeaks[i] > 0.85 ? '#ff4db8' : '#f0f0f8';
+        ctx.fillRect(x, Math.max(0, py - 2), barW, 2);
+      }
+    }
+
+    const dbEl = $('tl-rta-peak-db');
+    if (dbEl) {
+      let nextDb = '-∞ dB';
+      if (maxVal > 0.006) {
+        const db = Math.max(-54, Math.min(0, 20 * Math.log10(maxVal)));
+        nextDb = `${db.toFixed(1)} dB`;
+      }
+      if (nextDb !== rtaLastDbText) {
+        rtaLastDbText = nextDb;
+        dbEl.textContent = nextDb;
+      }
+    }
+  }
+
   function drawDeckWaveform(bars, progressRatio, playing) {
     const canvas = $('spectrum-canvas');
     const ctx = canvas.getContext('2d');
@@ -3433,10 +3531,14 @@
 
     if (!track.playing && extOn && !localVideoPlaying && !ledVideoActive) {
       drawDeckWaveform(extSpec.bars, 0, true);
+      drawLiveRta(extSpec.bars, true, dtSec);
     } else if (ledVideoActive) {
       drawDeckWaveform(state.ledVideoTelemetry.spectrum, 0, true);
+      drawLiveRta(state.ledVideoTelemetry.spectrum, true, dtSec);
     } else {
-      drawDeckWaveform(bars, progressRatio, track.playing || localVideoPlaying);
+      const isPlayingAny = Boolean(track.playing || localVideoPlaying);
+      drawDeckWaveform(bars, progressRatio, isPlayingAny);
+      drawLiveRta(bars, isPlayingAny, dtSec);
     }
     drawBassChart(nowMs);
     stepPreviewBeatFx(dtSec);
@@ -3570,9 +3672,13 @@
         });
       }
 
-      if (activeLedSync.on && hasSound && (activeLedSync.trigger === 'mid' || activeLedSync.trigger === 'high')) {
-        const energy = activeLedSync.trigger === 'mid' ? bands.mid : bands.high;
-        if (energy > 0.56 && nowMs - state.lastBandPeakMs >= 130) {
+      if (activeLedSync.on && hasSound && (activeLedSync.trigger === 'mid' || activeLedSync.trigger === 'high' || activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all')) {
+        const energy = activeLedSync.trigger === 'mid'
+          ? bands.mid
+          : (activeLedSync.trigger === 'high' ? bands.high : bands.bass);
+        const thresh = (activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all') ? 0.52 : 0.56;
+        const minGapMs = (activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all') ? 160 : 130;
+        if (energy > thresh && nowMs - state.lastBandPeakMs >= minGapMs && nowMs - state.lastLedBeatHitMs >= minGapMs) {
           state.lastBandPeakMs = nowMs;
           emitLedBeatHit(logic.clamp(energy * 1.15, 0.45, 1), clockStep, nowMs);
         }

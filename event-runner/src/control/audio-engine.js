@@ -983,18 +983,48 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this._notifyTrackListChange('stop-all', null);
     }
 
-    /** Tạm dừng / phát tiếp bài đang phát trên deck chính */
-    togglePauseActive() {
+    /** Tạm dừng / phát tiếp bài đang phát trên deck chính (có fade mượt) */
+    togglePauseActive(fadeSec = 1.2) {
       if (!this.activeDeck || !this.activeDeck.audio) return { ok: false, paused: false };
       this.ensureContext();
-      const a = this.activeDeck.audio;
-      if (a.paused) {
+      const deck = this.activeDeck;
+      const a = deck.audio;
+      const dur = Math.max(0.15, Number(fadeSec) || 1.2);
+      const now = this.ctx.currentTime;
+      const g = deck.gain && deck.gain.gain;
+
+      if (a.paused || deck._isPausing) {
+        clearTimeout(deck._pauseTimer);
+        deck._pauseTimer = null;
+        deck._isPausing = false;
+        const targetGain = deck._resumeGain !== undefined ? deck._resumeGain : 1;
+        if (g) {
+          const cur = Math.max(0, g.value);
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(cur, now);
+          g.linearRampToValueAtTime(targetGain, now + Math.min(dur, 0.8));
+        }
         a.play().catch(() => {});
-        this._notifyTrackListChange('resume', { trackId: this.activeDeck.trackId });
+        this._notifyTrackListChange('resume', { trackId: deck.trackId });
         return { ok: true, paused: false };
       }
-      a.pause();
-      this._notifyTrackListChange('pause', { trackId: this.activeDeck.trackId });
+
+      clearTimeout(deck._pauseTimer);
+      deck._isPausing = true;
+      if (g) {
+        const cur = g.value;
+        if (cur > 0.01) deck._resumeGain = cur;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(cur, now);
+        g.linearRampToValueAtTime(0, now + dur);
+      }
+      deck._pauseTimer = setTimeout(() => {
+        deck._pauseTimer = null;
+        if (deck._isPausing && deck.audio) {
+          deck.audio.pause();
+        }
+      }, dur * 1000 + 30);
+      this._notifyTrackListChange('pause', { trackId: deck.trackId });
       return { ok: true, paused: true };
     }
 
@@ -1185,6 +1215,7 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const playlistId = options.playlistId || null;
 
       const oldDeck = this.activeDeck;
+      const hadActivePlayingDeck = Boolean(oldDeck && oldDeck.audio && !oldDeck.audio.paused);
       if (oldDeck) {
         if (fadeCurrentOnPlay) {
           this._fadeOutDeck(oldDeck, crossfadeSec);
@@ -1218,14 +1249,24 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       gain.connect(this.musicBus);
 
       const targetVol = logic.clamp((track.vol ?? 100) / 100, 0, 1);
+      const effectiveFadeIn = hadActivePlayingDeck ? crossfadeSec : fadeInSec;
       const now = this.ctx.currentTime;
       gain.gain.cancelScheduledValues(now);
-      if (fadeInSec > 0.02) {
+      if (effectiveFadeIn > 0.02) {
         gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(targetVol, now + fadeInSec);
       } else {
         gain.gain.setValueAtTime(targetVol, now);
       }
+
+      let fadeInTriggered = false;
+      const triggerFadeInNow = () => {
+        if (fadeInTriggered || effectiveFadeIn <= 0.02 || !this.ctx || deck.endedHandled) return;
+        fadeInTriggered = true;
+        const t = this.ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+      };
 
       const deck = {
         origin: 'tracklist',
@@ -1299,7 +1340,8 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         }, 80);
       }
 
-      audioEl.play().catch((err) => {
+      audioEl.addEventListener('playing', triggerFadeInNow, { once: true });
+      audioEl.play().then(triggerFadeInNow).catch((err) => {
         const msg = `Không phát được "${deck.title}": ` + (err && err.message ? err.message : String(err));
         if (typeof this.onAudioError === 'function') {
           this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
@@ -1604,9 +1646,10 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         : duration;
       const effDur = effectiveEnd || duration;
       const cur = a.currentTime || 0;
+      const isPaused = Boolean((a.paused || this.activeDeck._isPausing) && !a.ended);
       return {
-        playing: !a.paused && !a.ended,
-        paused: Boolean(a.paused && !a.ended),
+        playing: !isPaused && !a.ended,
+        paused: isPaused,
         hasActiveDeck: true,
         origin: this.activeDeck.origin || 'cue',
         cueId: this.activeDeck.cueId || null,

@@ -1,48 +1,48 @@
-/* Event Runner — FreeShow-Inspired Dark Studio UI (ChurchApps/FreeShow Aesthetic) */
+/* Event Runner — Yellow & Black Stage Console (FreeShow 4-Zone Architecture) */
 :root {
-  /* FreeShow Surface Elevation */
-  --bg-base: #171920;
-  --bg-panel: #1e2028;
-  --bg-main: #242832;
-  --bg-elev: #2d323e;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  /* Yellow & Black Surface Elevation */
+  --bg-base: #070708;
+  --bg-panel: #101012;
+  --bg-main: #141417;
+  --bg-elev: #1d1d22;
+  --border-subtle: rgba(250, 204, 21, 0.11);
+  --border-strong: rgba(250, 204, 21, 0.34);
 
-  /* Semantic Signal Colors + FreeShow Magenta */
+  /* Semantic Signal Colors + Signature Stage Yellow */
   --accent-ready: #10B981;
   --accent-live: #EF4444;
-  --accent-standby: #F59E0B;
-  --fs-magenta: #f0008c;
-  --fs-magenta-bright: #ff3ba7;
+  --accent-standby: #FACC15;
+  --fs-magenta: #FACC15;
+  --fs-magenta-bright: #FDE047;
 
   /* Mapped Surface & Border Aliases */
-  --bg-deep: #171920;
-  --bg: #242832;
-  --panel-dark: #1a1c24;
-  --panel: #1e2028;
-  --panel-elev: #2d323e;
-  --input-bg: #15171e;
+  --bg-deep: #070708;
+  --bg: #141417;
+  --panel-dark: #0c0c0e;
+  --panel: #101012;
+  --panel-elev: #1d1d22;
+  --input-bg: #09090b;
 
   --border: var(--border-subtle);
 
-  --text: #f0f0f8;
-  --text-sec: #a8b2c4;
-  --muted: #7c869a;
+  --text: #f5f5f7;
+  --text-sec: #a6a6b0;
+  --muted: #767682;
 
-  --accent: var(--fs-magenta);
-  --accent-text: var(--fs-magenta-bright);
-  --accent-dim: rgba(240, 0, 140, 0.16);
-  --accent-on: #ffffff;
-  --cyber: var(--fs-magenta);
+  --accent: #FACC15;
+  --accent-text: #FDE047;
+  --accent-dim: rgba(250, 204, 21, 0.14);
+  --accent-on: #070708;
+  --cyber: #FACC15;
 
   --emerald: var(--accent-ready);
   --emerald-bright: #34D399;
-  --amber: var(--accent-standby);
+  --amber: #FACC15;
   --danger: var(--accent-live);
 
   /* Typography & Control Standards */
-  --font-sans: 'Inter', 'Geist', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace;
+  --font-sans: 'Be Vietnam Pro', 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', 'Consolas', monospace;
   --btn-h-sm: 28px;
   --btn-h-md: 36px;
 
@@ -115,6 +115,19 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
   flex-shrink: 0;
+}
+
+/* Text-first FOH Console: lược bỏ icon trang trí cạnh các nút đã có nhãn chữ rõ ràng */
+.brand-title .brand-mark,
+.menu-trigger .ui-icon,
+.topbar-tool-btn .ui-icon,
+.btn-master-blackout .ui-icon,
+.drawer-tab-btn .ui-icon,
+.cue-search-ico,
+.btn-add-cue .ui-icon,
+.btn-video-loop .ui-icon,
+.track-title-wrap .music-dot {
+  display: none !important;
 }
 
 kbd {
@@ -1262,14 +1275,15 @@ body.has-banner .fs-main-shell {
 }
 
 .btn-import-primary {
-  background: var(--fs-magenta) !important;
-  border-color: var(--fs-magenta-bright) !important;
-  color: #ffffff !important;
-  font-weight: 600;
+  background: var(--accent) !important;
+  border-color: var(--accent-text) !important;
+  color: var(--accent-on) !important;
+  font-weight: 700;
 }
 
 .btn-import-primary:hover {
-  background: var(--fs-magenta-bright) !important;
+  background: var(--accent-text) !important;
+  color: var(--accent-on) !important;
 }
 
 .cue-card {
@@ -1337,7 +1351,7 @@ body.has-banner .fs-main-shell {
 .cue-card[data-cue-type="audio"]     { --cue-type-color: #10b981; }
 .cue-card[data-cue-type="camera"]    { --cue-type-color: #ef4444; }
 .cue-card[data-cue-type="window"]    { --cue-type-color: #06b6d4; }
-.cue-card[data-cue-type="generator"] { --cue-type-color: #f0008c; }
+.cue-card[data-cue-type="generator"] { --cue-type-color: #FACC15; }
 .cue-card[data-cue-type="empty"]     { --cue-type-color: #64748b; }
 .cue-card.is-filtered-out {
   display: none !important;
@@ -2072,10 +2086,10 @@ body.has-banner .fs-main-shell {
 }
 
 .btn-go {
-  background: var(--fs-magenta);
-  border: 1px solid var(--fs-magenta-bright);
+  background: var(--accent);
+  border: 1px solid var(--accent-text);
   border-radius: var(--radius-card);
-  color: #ffffff;
+  color: var(--accent-on);
   cursor: pointer;
   padding: 8px 16px;
   display: flex;
@@ -2085,14 +2099,14 @@ body.has-banner .fs-main-shell {
   gap: 3px;
   min-width: 0;
   overflow: hidden;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 12px rgba(240, 0, 140, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 12px rgba(250, 204, 21, 0.28);
   transition: transform 120ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
 
 .btn-go:hover {
-  background: var(--fs-magenta-bright);
-  border-color: #ff7cc4;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(240, 0, 140, 0.45);
+  background: var(--accent-text);
+  border-color: #fef08a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 16px rgba(250, 204, 21, 0.42);
 }
 
 .btn-go:active {
@@ -2102,15 +2116,15 @@ body.has-banner .fs-main-shell {
 .go-main {
   font-size: 20px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   line-height: 1.05;
-  color: #ffffff;
+  color: #070708;
 }
 
 .go-sub {
   font-size: 11.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  color: rgba(7, 7, 8, 0.74);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2370,7 +2384,7 @@ body.has-banner .fs-main-shell {
 }
 
 .fs-preview-dock .monitor-live {
-  border-color: rgba(240, 0, 140, 0.5);
+  border-color: rgba(250, 204, 21, 0.5);
 }
 
 .fs-live-stage {
@@ -3814,7 +3828,7 @@ body.has-banner .fs-main-shell {
 
 .tl-left-pane.is-file-dragover {
   border-color: var(--cyber);
-  box-shadow: 0 0 0 2px rgba(240, 0, 140, 0.35) inset;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35) inset;
 }
 
 .tl-header-bar {
@@ -3857,7 +3871,7 @@ body.has-banner .fs-main-shell {
 }
 
 .tl-pl-chip.is-active {
-  background: rgba(240, 0, 140, 0.2);
+  background: rgba(250, 204, 21, 0.2);
   border-color: var(--cyber);
   color: #ffffff;
 }
@@ -4111,7 +4125,7 @@ body.has-banner .fs-main-shell {
   vertical-align: middle;
 }
 
-.tl-color-dot.color-pink    { background: #f0008c; border-color: #f0008c; }
+.tl-color-dot.color-pink    { background: #FACC15; border-color: #FACC15; }
 .tl-color-dot.color-cyan    { background: #00d2ff; border-color: #00d2ff; }
 .tl-color-dot.color-emerald { background: #10b981; border-color: #10b981; }
 .tl-color-dot.color-amber   { background: #f59e0b; border-color: #f59e0b; }
@@ -4235,14 +4249,21 @@ body.has-banner .fs-main-shell {
 
 .tl-row-play-btn:hover {
   border-color: var(--cyber);
-  background: rgba(240, 0, 140, 0.24);
+  background: rgba(250, 204, 21, 0.24);
   color: #ffffff;
 }
 
 .tl-row-play-btn.is-playing {
-  background: var(--cyber);
-  border-color: #ff69bf;
-  color: #ffffff;
+  background: var(--accent);
+  border-color: var(--accent-text);
+  color: var(--accent-on);
+  font-weight: 800;
+}
+
+.tl-row-play-btn.is-paused {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: var(--accent-standby);
+  color: #fbbf24;
 }
 
 .tl-empty-state {
@@ -4289,7 +4310,7 @@ body.has-banner .fs-main-shell {
 }
 
 .tl-origin-badge.is-tracklist {
-  background: rgba(240, 0, 140, 0.22);
+  background: rgba(250, 204, 21, 0.22);
   border-color: var(--cyber);
   color: #ffb3df;
 }
@@ -4341,6 +4362,53 @@ body.has-banner .fs-main-shell {
   white-space: nowrap;
 }
 
+.tl-rta-wrap {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  padding: 5px 6px 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tl-rta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1;
+}
+
+.tl-rta-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.tl-rta-db {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-sec);
+}
+
+.tl-rta-canvas {
+  width: 100%;
+  height: 62px;
+  display: block;
+  border-radius: 3px;
+}
+
+.tl-rta-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8.5px;
+  color: var(--muted);
+  line-height: 1.1;
+  padding: 0 1px;
+}
+
 .tl-progress-wrap {
   position: relative;
   height: 12px;
@@ -4360,7 +4428,7 @@ body.has-banner .fs-main-shell {
 .tl-progress-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #f0008c 0%, #ff5cc2 100%);
+  background: linear-gradient(90deg, #FACC15 0%, #ff5cc2 100%);
   transition: width 0.08s linear;
 }
 

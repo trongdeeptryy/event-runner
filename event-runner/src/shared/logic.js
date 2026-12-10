@@ -986,7 +986,7 @@
       fadeInSec: clamp(src.fadeInSec ?? 0.5, 0, 5),
       fadeCurrentOnPlay: src.fadeCurrentOnPlay !== undefined ? Boolean(src.fadeCurrentOnPlay) : true,
       fadeTrackOnCueAudio: src.fadeTrackOnCueAudio !== undefined ? Boolean(src.fadeTrackOnCueAudio) : true,
-      allowSeek: Boolean(src.allowSeek)
+      allowSeek: src.allowSeek !== undefined ? Boolean(src.allowSeek) : true
     };
   }
 

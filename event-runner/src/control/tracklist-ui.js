@@ -332,6 +332,18 @@
         };
         seekRange.addEventListener('mousedown', guardPointer);
         seekRange.addEventListener('touchstart', guardPointer, { passive: false });
+        seekRange.addEventListener('input', (e) => {
+          if (!this.canSeekNow(e)) return;
+          const pct = Math.max(0, Math.min(100, Number(seekRange.value) / 10));
+          const fillEl = this.$('tl-now-progress-fill');
+          if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+          const info = this.audioEngine.getCurrentTrackInfo();
+          if (info.duration > 0) {
+            const targetSec = (Number(seekRange.value) / 1000) * info.duration;
+            const elapsedEl = this.$('tl-now-elapsed');
+            if (elapsedEl) elapsedEl.textContent = this.logic.formatTime(targetSec);
+          }
+        });
         seekRange.addEventListener('mouseup', (e) => {
           if (!this.isSeekingBar) return;
           this.isSeekingBar = false;
@@ -743,7 +755,7 @@
 
       const cfg = this.getConfig();
       const started = this.audioEngine.playTrackListItem(track, url, {
-        fadeInSec: cfg.fadeInSec ?? 0.5,
+        fadeInSec: cfg.crossfadeSec ?? 1.5,
         crossfadeSec: cfg.crossfadeSec ?? 1.5,
         fadeCurrentOnPlay: cfg.fadeCurrentOnPlay !== false,
         playlistId: playlist.id
@@ -768,8 +780,10 @@
     togglePlayOrPause() {
       const info = this.audioEngine.getCurrentTrackInfo();
       if (info.hasActiveDeck) {
-        this.audioEngine.togglePauseActive();
+        const fadeSec = Math.max(0.4, Number(this.getConfig().crossfadeSec) || 1.5);
+        this.audioEngine.togglePauseActive(fadeSec);
         this.renderNowPlayingStatic();
+        this.renderTable();
         return;
       }
       this.playArmedTrack();
@@ -783,7 +797,8 @@
           found.track.status = 'played';
         }
       }
-      this.audioEngine.fadeOutCurrent(0.15);
+      const fadeSec = Math.max(0.4, Number(this.getConfig().crossfadeSec) || 1.5);
+      this.audioEngine.fadeOutCurrent(fadeSec);
       this.scheduleAutosave();
       this.renderTable();
       this.renderSummary();
@@ -1323,7 +1338,10 @@
       const frag = document.createDocumentFragment();
       visible.forEach((track, visIdx) => {
         const realIdx = pl ? pl.tracks.findIndex((t) => t.id === track.id) : visIdx;
-        const isPlaying = activeTrackId === track.id || track.status === 'playing';
+        const isCurrentTrack = activeTrackId === track.id;
+        const isPaused = isCurrentTrack && Boolean(activeInfo.paused);
+        const isPlaying = (isCurrentTrack && !isPaused) || (!isCurrentTrack && track.status === 'playing');
+        const isRowActive = isPlaying || isPaused;
         const isArmed = track.id === this.armedTrackId;
         const isMissing = !track.file || fileMap[track.file] === false;
         const hasCodecErr = Boolean(track.file && codecMap[track.file]);
@@ -1331,8 +1349,9 @@
         const tr = document.createElement('tr');
         tr.className = 'tl-row'
           + (isArmed ? ' is-armed' : '')
-          + (isPlaying ? ' is-playing' : '')
-          + (track.status === 'played' && !isPlaying ? ' is-played' : '')
+          + (isRowActive ? ' is-playing' : '')
+          + (isPaused ? ' is-paused' : '')
+          + (track.status === 'played' && !isRowActive ? ' is-played' : '')
           + ((isMissing || hasCodecErr) ? ' is-error' : '');
         tr.dataset.trackId = track.id;
         tr.draggable = !locked && this.sortMode === 'manual' && !this.searchQuery;
@@ -1533,18 +1552,23 @@
         stSpan.title = isPlaying ? 'Đang phát' : (track.status === 'played' ? 'Đã phát' : 'Chưa phát');
         tdStatus.appendChild(stSpan);
 
-        // Cột 8: Nút ▶ phát ngay
+        // Cột 8: Nút ▶ / ❚❚ phát & tạm dừng ngay
         const tdPlay = document.createElement('td');
         tdPlay.className = 'tl-col-play';
         const playBtn = document.createElement('button');
         playBtn.type = 'button';
-        playBtn.className = 'tl-row-play-btn' + (isPlaying ? ' is-playing' : '');
+        playBtn.className = 'tl-row-play-btn'
+          + (isPlaying ? ' is-playing' : '')
+          + (isPaused ? ' is-paused' : '');
         playBtn.textContent = isPlaying ? '❚❚' : '▶';
-        playBtn.title = isPlaying ? 'Tạm dừng / phát tiếp' : 'Phát ngay bài này (hoặc nháy đúp hàng)';
+        playBtn.title = isPlaying
+          ? 'Tạm dừng bài này'
+          : (isPaused ? 'Phát tiếp bài đang tạm dừng' : 'Phát ngay bài này (hoặc nháy đúp hàng)');
         playBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (isPlaying && activeTrackId === track.id) {
-            this.audioEngine.togglePauseActive();
+          if (isCurrentTrack) {
+            const fadeSec = Math.max(0.4, Number(this.getConfig().crossfadeSec) || 1.5);
+            this.audioEngine.togglePauseActive(fadeSec);
             this.renderNowPlayingStatic();
             this.renderTable();
           } else {

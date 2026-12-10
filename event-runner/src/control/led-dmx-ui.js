@@ -120,7 +120,8 @@
       if (presetName === '__OFF__') {
         target.on = false;
         target.mode = 'off';
-        if (liveCue && liveCue.ledSync && liveCue.ledSync !== target) {
+        if (liveCue) {
+          if (!liveCue.ledSync) liveCue.ledSync = this.deps.logic.createDefaultLedSync();
           liveCue.ledSync.on = false;
           liveCue.ledSync.mode = 'off';
         }
@@ -130,7 +131,8 @@
       } else if (presets[presetName]) {
         const merged = this.deps.logic.createDefaultLedSync({ ...target, ...presets[presetName], on: true });
         Object.assign(target, merged);
-        if (liveCue && liveCue.ledSync && liveCue.ledSync !== target) {
+        if (liveCue) {
+          if (!liveCue.ledSync) liveCue.ledSync = this.deps.logic.createDefaultLedSync();
           Object.assign(liveCue.ledSync, merged);
         }
         Object.assign(this.globalConfig, merged);
@@ -544,6 +546,15 @@
       if ($('btn-phase-resync')) {
         $('btn-phase-resync').addEventListener('click', () => {
           if (typeof this.deps.onPhaseResync === 'function') this.deps.onPhaseResync();
+        });
+      }
+      if ($('btn-toggle-dmx-visualizer')) {
+        $('btn-toggle-dmx-visualizer').addEventListener('click', () => {
+          const viz = $('dmx-stage-visualizer');
+          if (!viz) return;
+          const willShow = viz.classList.contains('hidden');
+          viz.classList.toggle('hidden', !willShow);
+          $('btn-toggle-dmx-visualizer').classList.toggle('active', willShow);
         });
       }
 

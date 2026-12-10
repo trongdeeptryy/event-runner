@@ -550,8 +550,8 @@
                 <input type="checkbox" id="tl-opt-fade-on-cue" checked>
                 <span>Tắt Track List khi GO Cue có nhạc</span>
               </label>
-              <label class="tl-chk-pill" title="Mặc định khóa tua để tránh bấm nhầm khi chạy show; hoặc giữ phím Alt khi bấm để tua">
-                <input type="checkbox" id="tl-opt-allow-seek">
+              <label class="tl-chk-pill" title="Cho phép bấm hoặc kéo thanh tiến trình để tua nhạc trực tiếp (bỏ chọn để khóa tua an toàn khi chạy show)">
+                <input type="checkbox" id="tl-opt-allow-seek" checked>
                 <span>Cho phép tua</span>
               </label>
             </div>
@@ -588,6 +588,17 @@
               </div>
               <div id="tl-now-title" class="tl-now-title">Chưa phát bài nào</div>
 
+              <div class="tl-rta-wrap" title="RTA — Phổ tần số thời gian thực của nhạc đang phát (60Hz → 16kHz)">
+                <div class="tl-rta-head">
+                  <span class="tl-rta-lbl">RTA SPECTRUM</span>
+                  <span id="tl-rta-peak-db" class="tl-rta-db mono">-∞ dB</span>
+                </div>
+                <canvas id="tl-rta-canvas" class="tl-rta-canvas" width="320" height="64"></canvas>
+                <div class="tl-rta-scale mono" aria-hidden="true">
+                  <span>60</span><span>125</span><span>250</span><span>500</span><span>1k</span><span>2k</span><span>4k</span><span>8k</span><span>16k</span>
+                </div>
+              </div>
+
               <div id="tl-now-progress-wrap" class="tl-progress-wrap" title="Giữ Alt + bấm/kéo để tua (hoặc bật 'Cho phép tua')">
                 <div class="tl-progress-track">
                   <div id="tl-now-progress-fill" class="tl-progress-fill"></div>
@@ -596,7 +607,7 @@
               </div>
               <div class="tl-now-times mono">
                 <span id="tl-now-elapsed">00:00</span>
-                <span id="tl-seek-hint" class="tl-seek-hint">Khóa tua an toàn (giữ Alt để tua)</span>
+                <span id="tl-seek-hint" class="tl-seek-hint">Bấm hoặc kéo để tua nhạc</span>
                 <span id="tl-now-dur">00:00</span>
               </div>
 
