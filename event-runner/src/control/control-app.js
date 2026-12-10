@@ -86,6 +86,7 @@
     isCommittingTbar: false,
     tapTimestamps: [],
     activeTrackPeaks: null,
+    activeTrackColors: null,
     sfxVuLevel: 0,
     masterBpm: 120,
     autoBpmEnabled: false,
@@ -723,11 +724,15 @@
       crossfadeSec: tlCfg.crossfadeSec
     });
     if (cue.aud) {
-      audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 96).then((res) => {
-        if (res && res.peaks) state.activeTrackPeaks = res.peaks;
+      audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 260).then((res) => {
+        if (res && res.peaks) {
+          state.activeTrackPeaks = res.peaks;
+          state.activeTrackColors = res.colors || null;
+        }
       });
     } else if (!cue.keepAudio && !keepTrackListDeck) {
       state.activeTrackPeaks = null;
+      state.activeTrackColors = null;
     }
     if (trackListUi) {
       trackListUi.renderNowPlayingStatic();
@@ -739,6 +744,7 @@
 
     state.liveCueId = cue.id;
     state.liveCueSnapshot = JSON.parse(JSON.stringify(cue));
+    syncLiveVideoLoopButton();
     state.liveStartedAtMs = performance.now();
     state.ledVideoTelemetry.playing = false;
     bpmBeatTracker.reset();
@@ -980,6 +986,7 @@
     clearAutoFollow();
     audioEngine.stopAll(0.3);
     state.activeTrackPeaks = null;
+    state.activeTrackColors = null;
     state.blackout = false;
     $('btn-blackout').classList.remove('active');
     if ($('btn-top-blackout')) $('btn-top-blackout').classList.remove('active');
@@ -1005,6 +1012,7 @@
     }
     state.liveCueId = null;
     state.liveCueSnapshot = null;
+    syncLiveVideoLoopButton();
     state.liveStartedAtMs = 0;
     state.ledVideoTelemetry.playing = false;
     state.ledVideoTelemetry.env = 0;
@@ -1644,6 +1652,42 @@
     }
   }
 
+  function deleteCueAt(idx) {
+    if (state.showMode) return;
+    if (idx < 0 || idx >= state.project.cues.length) return;
+    const cue = state.project.cues[idx];
+    if (!cue) return;
+    pushUndoSnapshot();
+    state.project.cues.splice(idx, 1);
+    if (state.selectedIndex >= state.project.cues.length) {
+      state.selectedIndex = state.project.cues.length - 1;
+    } else if (idx < state.selectedIndex) {
+      state.selectedIndex = Math.max(0, state.selectedIndex - 1);
+    }
+    scheduleAutosave();
+    onSelectionChanged();
+    showBanner(`Đã xóa "${cue.name}" — bấm Ctrl+Z để hoàn tác.`);
+  }
+
+  async function replaceCueVisualAt(idx) {
+    if (state.showMode) return;
+    const cue = state.project.cues[idx];
+    if (!cue) return;
+    const picked = await window.api.pickFile('visual');
+    if (!picked) return;
+    pushUndoSnapshot();
+    cue.sourceType = 'media';
+    cue.vis = picked;
+    if (!cue.name || /^Cue \d+$/i.test(cue.name.trim())) {
+      const base = window.api.baseName(picked);
+      cue.name = base.replace(/\.[^.]+$/, '') || cue.name;
+    }
+    state.selectedIndex = idx;
+    scheduleAutosave();
+    onSelectionChanged();
+    refreshFileChecks();
+  }
+
   function renderCueList() {
     const listEl = $('cue-list');
     thumbObserver.disconnect();
@@ -1792,6 +1836,35 @@
       mainRow.appendChild(infoEl);
       card.appendChild(mainRow);
 
+      if (!state.showMode) {
+        const quickActions = document.createElement('div');
+        quickActions.className = 'cue-quick-actions';
+
+        const btnReplace = document.createElement('button');
+        btnReplace.type = 'button';
+        btnReplace.className = 'cue-qa-btn';
+        btnReplace.title = 'Đổi file ảnh / video LED cho Cue này';
+        btnReplace.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+        btnReplace.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          replaceCueVisualAt(idx);
+        });
+
+        const btnQuickDel = document.createElement('button');
+        btnQuickDel.type = 'button';
+        btnQuickDel.className = 'cue-qa-btn is-del';
+        btnQuickDel.title = 'Xóa nhanh Cue này (Ctrl+Z để hoàn tác)';
+        btnQuickDel.innerHTML = '<svg class="ui-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+        btnQuickDel.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          deleteCueAt(idx);
+        });
+
+        quickActions.appendChild(btnReplace);
+        quickActions.appendChild(btnQuickDel);
+        card.appendChild(quickActions);
+      }
+
       if (cue.aud) {
         const strip = document.createElement('div');
         strip.className = 'cue-audio-strip';
@@ -1885,7 +1958,7 @@
       dzCard.title = 'Kéo thả file vào đây hoặc bấm để chọn tệp từ máy tính';
       const titleSpan = document.createElement('span');
       titleSpan.className = 'cue-dz-title';
-      titleSpan.textContent = 'Kéo thả file';
+      titleSpan.textContent = '+ Thêm ảnh / video LED';
       dzCard.appendChild(titleSpan);
 
       dzCard.addEventListener('click', pickAndImportBatchFiles);
@@ -2185,6 +2258,41 @@
         vvol: cue.vvol ?? 100,
         masterVol: Number($('master-vol').value),
         sinkId: state.settings.audioDeviceId || ''
+      });
+    }
+  }
+
+  function syncLiveVideoLoopButton() {
+    const btn = $('btn-live-video-loop');
+    if (!btn) return;
+    const cue = getLiveCue() || getSelectedCue();
+    const isLoop = cue ? (cue.loop !== false) : false;
+    btn.classList.toggle('is-active', Boolean(cue && isLoop));
+    btn.setAttribute('aria-pressed', String(Boolean(cue && isLoop)));
+    btn.title = isLoop
+      ? 'Loop Video: ĐANG BẬT — Bấm để tắt lặp video'
+      : 'Loop Video: ĐANG TẮT — Bấm để bật lặp video liên tục';
+  }
+
+  function sendLiveVideoLoopIfActive(cue) {
+    syncLiveVideoLoopButton();
+    if (!cue || cue.id !== state.liveCueId) return;
+    const shouldLoop = cue.loop !== false;
+    if (state.liveCueSnapshot) {
+      state.liveCueSnapshot.loop = shouldLoop;
+    }
+    const localVid = getTopLivePreviewVideo();
+    if (localVid) {
+      localVid.loop = shouldLoop;
+      if (shouldLoop && localVid.ended) {
+        localVid.currentTime = 0;
+        localVid.play().catch(() => {});
+      }
+    }
+    if (!state.rehearsalMode) {
+      window.api.sendToLed({
+        type: 'video-loop',
+        loop: shouldLoop
       });
     }
   }
@@ -2662,6 +2770,7 @@
     $('ed-dur').value = cue.dur;
     $('ed-fit').value = cue.fit;
     $('ed-loop').checked = cue.loop;
+    syncLiveVideoLoopButton();
     $('ed-vsound').checked = cue.vsound !== false;
     $('ed-vvol').value = cue.vvol ?? 100;
     $('ed-vvol-val').textContent = cue.vvol ?? 100;
@@ -3136,48 +3245,165 @@
   // VẼ WAVEFORM DECK TRUNG TÂM, BIỂU ĐỒ BASS & VÒNG LẶP 60 FPS
   // =========================================================================
 
-  function drawDeckWaveform(bars, progressRatio, playing) {
-    const canvas = $('spectrum-canvas');
+  const RTA_BANDS = 32;
+  const rtaSmooth = new Float32Array(RTA_BANDS);
+  const rtaPeaks = new Float32Array(RTA_BANDS);
+  const rtaPeakHold = new Float32Array(RTA_BANDS);
+  let rtaLastDbText = '-∞ dB';
+
+  function drawLiveRta(specBars, active, dtSec) {
+    const canvas = $('tl-rta-canvas');
+    if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
     const w = canvas.width;
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    const numCols = 96;
-    const colStep = w / numCols;
-    const barW = Math.max(2, colStep - 2.2);
+    // Nền lưới dB (-6dB, -18dB, -36dB)
+    ctx.fillStyle = '#12141b';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.lineWidth = 1;
+    [0.2, 0.5, 0.78].forEach((ratio) => {
+      const y = Math.round(h * ratio) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    });
+
+    const srcLen = Array.isArray(specBars) ? specBars.length : 0;
+    const safeDt = Math.min(Math.max(dtSec || 0.016, 0.005), 0.1);
+    const volScale = Number($('master-vol')?.value ?? 100) / 100;
+    let maxVal = 0;
+
+    const gap = 2;
+    const barW = Math.max(2, (w - gap * (RTA_BANDS - 1)) / RTA_BANDS);
+    const grad = ctx.createLinearGradient(0, h, 0, 0);
+    grad.addColorStop(0, '#10B981');
+    grad.addColorStop(0.62, '#10B981');
+    grad.addColorStop(0.82, '#F59E0B');
+    grad.addColorStop(1, '#EF4444');
+
+    for (let i = 0; i < RTA_BANDS; i++) {
+      let target = 0;
+      if (active && srcLen > 0) {
+        const s0 = Math.floor((i / RTA_BANDS) * srcLen);
+        const s1 = Math.max(s0 + 1, Math.floor(((i + 1) / RTA_BANDS) * srcLen));
+        let peakBin = 0;
+        for (let b = s0; b < s1 && b < srcLen; b++) {
+          const v = Number(specBars[b]) || 0;
+          if (v > peakBin) peakBin = v;
+        }
+        target = Math.min(1, peakBin * Math.max(0.25, volScale));
+      }
+
+      const prev = rtaSmooth[i];
+      const alpha = target > prev ? 0.62 : 0.22;
+      const val = prev + (target - prev) * alpha;
+      rtaSmooth[i] = val < 0.004 ? 0 : val;
+      if (rtaSmooth[i] > maxVal) maxVal = rtaSmooth[i];
+
+      if (rtaSmooth[i] >= rtaPeaks[i]) {
+        rtaPeaks[i] = rtaSmooth[i];
+        rtaPeakHold[i] = 0.28;
+      } else if (rtaPeakHold[i] > 0) {
+        rtaPeakHold[i] -= safeDt;
+      } else {
+        rtaPeaks[i] = Math.max(0, rtaPeaks[i] - safeDt * 0.65);
+      }
+
+      const x = i * (barW + gap);
+      const bh = Math.round(rtaSmooth[i] * (h - 3));
+      if (bh > 0) {
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, h - bh, barW, bh);
+      }
+
+      const py = Math.round(h - rtaPeaks[i] * (h - 3));
+      if (rtaPeaks[i] > 0.02) {
+        ctx.fillStyle = rtaPeaks[i] > 0.85 ? '#ff4db8' : '#f0f0f8';
+        ctx.fillRect(x, Math.max(0, py - 2), barW, 2);
+      }
+    }
+
+    const dbEl = $('tl-rta-peak-db');
+    if (dbEl) {
+      let nextDb = '-∞ dB';
+      if (maxVal > 0.006) {
+        const db = Math.max(-54, Math.min(0, 20 * Math.log10(maxVal)));
+        nextDb = `${db.toFixed(1)} dB`;
+      }
+      if (nextDb !== rtaLastDbText) {
+        rtaLastDbText = nextDb;
+        dbEl.textContent = nextDb;
+      }
+    }
+  }
+
+  function renderVirtualDjWaveformOnCanvas(canvas, bars, progressRatio, playing) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Nền đen sâu + trục ngang giữa kiểu VirtualDJ
+    ctx.fillStyle = '#070709';
+    ctx.fillRect(0, 0, w, h);
     const midY = h / 2;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fillRect(0, Math.floor(midY), w, 1);
+
     const peaks = state.activeTrackPeaks;
+    const colors = state.activeTrackColors;
+    const hasPeaks = Boolean(peaks && peaks.length > 0);
+    const numCols = hasPeaks ? Math.min(peaks.length, Math.max(120, Math.floor(w / 2))) : 96;
+    const colStep = w / numCols;
+    const barW = Math.max(1.2, colStep - 0.6);
 
     for (let i = 0; i < numCols; i++) {
       const colRatio = i / numCols;
-      const specIdx = Math.min(bars.length - 1, Math.floor((i / numCols) * bars.length));
-      const specVal = playing ? bars[specIdx] : 0;
-
-      let baseAmp = 0.16 + 0.1 * Math.abs(Math.sin(i * 0.43) * Math.cos(i * 0.19));
-      if (peaks && peaks.length > 0) {
-        const pIdx = Math.min(peaks.length - 1, Math.floor(colRatio * peaks.length));
-        baseAmp = Math.max(0.08, peaks[pIdx] * 0.82);
-      }
-
-      const combined = logic.clamp(baseAmp * 0.72 + specVal * 0.55, 0.06, 0.96);
-      const barH = Math.max(4, combined * (h - 8));
       const isPlayed = progressRatio > 0 && colRatio <= progressRatio;
+      let amp = 0;
+      let fill = '#2b2b33';
 
-      if (isPlayed) {
-        ctx.fillStyle = specVal > 0.75 ? '#f0ab4c' : '#e09124';
+      if (hasPeaks) {
+        const pIdx = Math.min(peaks.length - 1, Math.floor(colRatio * peaks.length));
+        amp = Math.max(0.04, peaks[pIdx]);
+        fill = (colors && colors[pIdx]) ? colors[pIdx] : '#FACC15';
       } else {
-        ctx.fillStyle = playing ? '#333338' : '#242428';
+        const specIdx = Math.min((bars.length || 1) - 1, Math.floor(colRatio * (bars.length || 1)));
+        const specVal = playing && bars ? (bars[specIdx] || 0) : 0;
+        amp = playing ? Math.max(0.06, specVal * 0.85) : 0.05;
+        fill = playing ? '#FACC15' : '#24242b';
       }
 
-      ctx.fillRect(i * colStep + 1, midY - barH / 2, barW, barH);
+      const barH = Math.max(2, amp * (h - 4));
+      ctx.globalAlpha = hasPeaks ? (isPlayed ? 0.52 : 0.96) : (isPlayed ? 0.95 : 0.35);
+      ctx.fillStyle = fill;
+      ctx.fillRect(i * colStep, midY - barH / 2, barW, barH);
     }
+    ctx.globalAlpha = 1;
 
-    if (progressRatio > 0 && progressRatio < 1) {
-      const px = progressRatio * w;
-      ctx.fillStyle = '#ededed';
-      ctx.fillRect(px - 1, 0, 2, h);
+    // Vùng đã chạy phủ tint nhẹ + kim phát sắc nét
+    if (progressRatio > 0 && progressRatio <= 1) {
+      const px = Math.round(progressRatio * w);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.08)';
+      ctx.fillRect(0, 0, px, h);
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(Math.max(0, px - 1), 0, 2, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px, 0, 1, h);
     }
+  }
+
+  function drawDeckWaveform(bars, progressRatio, playing) {
+    renderVirtualDjWaveformOnCanvas($('spectrum-canvas'), bars, progressRatio, playing);
+    renderVirtualDjWaveformOnCanvas($('tl-wave-canvas'), bars, progressRatio, playing);
   }
 
   function drawBassChart(nowMs) {
@@ -3330,10 +3556,14 @@
 
     if (!track.playing && extOn && !localVideoPlaying && !ledVideoActive) {
       drawDeckWaveform(extSpec.bars, 0, true);
+      drawLiveRta(extSpec.bars, true, dtSec);
     } else if (ledVideoActive) {
       drawDeckWaveform(state.ledVideoTelemetry.spectrum, 0, true);
+      drawLiveRta(state.ledVideoTelemetry.spectrum, true, dtSec);
     } else {
-      drawDeckWaveform(bars, progressRatio, track.playing || localVideoPlaying);
+      const isPlayingAny = Boolean(track.playing || localVideoPlaying);
+      drawDeckWaveform(bars, progressRatio, isPlayingAny);
+      drawLiveRta(bars, isPlayingAny, dtSec);
     }
     drawBassChart(nowMs);
     stepPreviewBeatFx(dtSec);
@@ -3467,9 +3697,13 @@
         });
       }
 
-      if (activeLedSync.on && hasSound && (activeLedSync.trigger === 'mid' || activeLedSync.trigger === 'high')) {
-        const energy = activeLedSync.trigger === 'mid' ? bands.mid : bands.high;
-        if (energy > 0.56 && nowMs - state.lastBandPeakMs >= 130) {
+      if (activeLedSync.on && hasSound && (activeLedSync.trigger === 'mid' || activeLedSync.trigger === 'high' || activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all')) {
+        const energy = activeLedSync.trigger === 'mid'
+          ? bands.mid
+          : (activeLedSync.trigger === 'high' ? bands.high : bands.bass);
+        const thresh = (activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all') ? 0.52 : 0.56;
+        const minGapMs = (activeLedSync.trigger === 'bass' || activeLedSync.trigger === 'all') ? 160 : 130;
+        if (energy > thresh && nowMs - state.lastBandPeakMs >= minGapMs && nowMs - state.lastLedBeatHitMs >= minGapMs) {
           state.lastBandPeakMs = nowMs;
           emitLedBeatHit(logic.clamp(energy * 1.15, 0.45, 1), clockStep, nowMs);
         }
@@ -4137,6 +4371,13 @@
       }
       state.isSeekingAudio = true;
     });
+    $('track-seek').addEventListener('input', (e) => {
+      const track = audioEngine.getCurrentTrackInfo();
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) return;
+      if (track.duration > 0) {
+        audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
+      }
+    });
     $('track-seek').addEventListener('mouseup', (e) => {
       if (!state.isSeekingAudio) return;
       state.isSeekingAudio = false;
@@ -4146,9 +4387,9 @@
         audioEngine.seekActive((Number($('track-seek').value) / 1000) * track.duration);
       }
     });
-    $('track-seek').addEventListener('change', () => {
+    $('track-seek').addEventListener('change', (e) => {
       const track = audioEngine.getCurrentTrackInfo();
-      if (track.origin === 'tracklist' && trackListUi && !state.isSeekingAudio && !trackListUi.getConfig().allowSeek) {
+      if (track.origin === 'tracklist' && trackListUi && !trackListUi.canSeekNow(e)) {
         return;
       }
       state.isSeekingAudio = false;
@@ -4230,17 +4471,17 @@
     });
 
     $('btn-del-cue').addEventListener('click', () => {
-      if (state.showMode) return;
-      const cue = getSelectedCue();
-      if (!cue) return;
-      if (!window.confirm(`Xác nhận xóa Cue "${cue.name}"?`)) return;
-      pushUndoSnapshot();
-      state.project.cues.splice(state.selectedIndex, 1);
-      if (state.selectedIndex >= state.project.cues.length) {
-        state.selectedIndex = state.project.cues.length - 1;
+      deleteCueAt(state.selectedIndex);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' || state.showMode) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+      if (state.selectedIndex >= 0 && state.selectedIndex < state.project.cues.length) {
+        e.preventDefault();
+        deleteCueAt(state.selectedIndex);
       }
-      scheduleAutosave();
-      onSelectionChanged();
     });
 
     $('btn-move-up').addEventListener('click', () => {
@@ -4334,7 +4575,26 @@
       if (state.showMode) return;
       c.fit = ['contain', 'blur', 'cover', 'fill'].includes(el.value) ? el.value : 'contain';
     });
-    bindCueEdit('ed-loop', 'change', (c, el) => { if (!state.showMode) c.loop = el.checked; });
+    $('ed-loop').addEventListener('change', (e) => {
+      const cue = getSelectedCue();
+      if (!cue) return;
+      cue.loop = Boolean(e.target.checked);
+      scheduleAutosave();
+      sendLiveVideoLoopIfActive(cue);
+    });
+    if ($('btn-live-video-loop')) {
+      $('btn-live-video-loop').addEventListener('click', () => {
+        const cue = getLiveCue() || getSelectedCue();
+        if (!cue) return;
+        cue.loop = !(cue.loop !== false);
+        const sel = getSelectedCue();
+        if (sel && sel.id === cue.id && $('ed-loop')) {
+          $('ed-loop').checked = cue.loop;
+        }
+        scheduleAutosave();
+        sendLiveVideoLoopIfActive(cue);
+      });
+    }
     $('ed-vsound').addEventListener('change', (e) => {
       const cue = getSelectedCue();
       if (!cue) return;
@@ -4831,6 +5091,7 @@
     state.selectedIndex = state.project.cues.length > 0 ? 0 : -1;
     state.liveCueId = null;
     state.liveCueSnapshot = null;
+    syncLiveVideoLoopButton();
     scheduleAutosave();
     await verifyAllMediaFiles();
     refreshAllUi();
@@ -5083,11 +5344,17 @@
           $('track-name').textContent = 'Chưa phát nhạc';
         }
         if (action === 'play' && trackObj && trackObj.file) {
-          audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 96).then((res) => {
-            if (res && res.peaks) state.activeTrackPeaks = res.peaks;
+          audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 260).then((res) => {
+            if (res && res.peaks) {
+              state.activeTrackPeaks = res.peaks;
+              state.activeTrackColors = res.colors || null;
+            }
           });
         } else if (action === 'stop' || action === 'ended') {
-          if (!audioEngine.activeDeck) state.activeTrackPeaks = null;
+          if (!audioEngine.activeDeck) {
+            state.activeTrackPeaks = null;
+            state.activeTrackColors = null;
+          }
         }
         pushStageUpdate(true);
         syncRemoteState();
@@ -5463,10 +5730,10 @@
     }
 
     bindUiEvents();
-    vjDeckUi.bindStaticEvents();
-    overlaysUi.bindEvents();
-    ledDmxUi.bindEvents();
-    trackListUi.bindEvents();
+    try { vjDeckUi.bindStaticEvents(); } catch (err) { console.error('[vjDeckUi]', err); }
+    try { overlaysUi.bindEvents(); } catch (err) { console.error('[overlaysUi]', err); }
+    try { ledDmxUi.bindEvents(); } catch (err) { console.error('[ledDmxUi]', err); }
+    try { trackListUi.bindEvents(); } catch (err) { console.error('[trackListUi]', err); }
 
     refreshAllUi();
     await verifyAllMediaFiles();

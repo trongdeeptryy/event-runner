@@ -376,6 +376,112 @@
       });
       bindOv4('ov4-color', 'input', (o, el) => { o.color = el.value; });
       bindOv4('ov4-bgcolor', 'input', (o, el) => { o.bgColor = el.value; });
+
+      // vMix All Off + Mở nhanh bảng Overlays + Chuột phải lên OV1..OV4
+      const openOvDrawer = () => {
+        const drawer = $('fs-drawer');
+        if (drawer) drawer.classList.remove('is-collapsed');
+        const tabBtn = $('left-tab-overlays');
+        if (tabBtn) tabBtn.click();
+      };
+      if ($('btn-sw-ov-all-off')) {
+        $('btn-sw-ov-all-off').addEventListener('click', () => this.clearAllOverlays());
+      }
+      if ($('btn-sw-ov-open')) {
+        $('btn-sw-ov-open').addEventListener('click', openOvDrawer);
+      }
+      [1, 2, 3, 4].forEach((n) => {
+        const b = $('btn-sw-ov' + n);
+        if (b) {
+          b.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            openOvDrawer();
+          });
+        }
+      });
+
+      if ($('btn-ov1-save-preset')) {
+        $('btn-ov1-save-preset').addEventListener('click', () => this.saveCurrentOv1Preset());
+      }
+    }
+
+    clearAllOverlays() {
+      const ov = this.getOverlays();
+      clearTimeout(this.ov1AutoHideTimer);
+      this.ov1AutoHideTimer = null;
+      [1, 2, 3, 4].forEach((n) => {
+        const key = 'ov' + n;
+        if (ov[key]) ov[key].active = false;
+        const chk = $(key + '-active');
+        if (chk) chk.checked = false;
+      });
+      this.deps.scheduleAutosave();
+      this.pushToLed(true);
+      if (typeof this.deps.showBanner === 'function') {
+        this.deps.showBanner('Overlays: Đã tắt đồng loạt cả 4 lớp (All Off).');
+      }
+    }
+
+    saveCurrentOv1Preset() {
+      const ov1 = this.getOverlays().ov1;
+      const title = (ov1.title || '').trim();
+      const subtitle = (ov1.subtitle || '').trim();
+      if (!title) {
+        if (typeof this.deps.showBanner === 'function') {
+          this.deps.showBanner('Hãy nhập Tiêu đề chính OV1 trước khi lưu Preset.');
+        }
+        return;
+      }
+      if (!Array.isArray(ov1.presets)) ov1.presets = [];
+      ov1.presets.push({
+        title,
+        subtitle,
+        accentColor: ov1.accentColor || '#FACC15',
+        theme: ov1.theme || 'modern',
+        pos: ov1.pos || 'bottom-left'
+      });
+      this.deps.scheduleAutosave();
+      this.renderOv1Presets();
+    }
+
+    renderOv1Presets() {
+      const host = $('ov1-presets-list');
+      if (!host) return;
+      const ov1 = this.getOverlays().ov1;
+      const list = Array.isArray(ov1.presets) ? ov1.presets : [];
+      host.innerHTML = '';
+      list.forEach((p, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'ov1-preset-chip';
+        chip.title = `${p.title}${p.subtitle ? ' — ' + p.subtitle : ''} (Bấm để phát ngay lên OV1)`;
+        chip.textContent = p.title;
+        chip.addEventListener('click', () => {
+          ov1.title = p.title || '';
+          ov1.subtitle = p.subtitle || '';
+          if (p.accentColor) ov1.accentColor = p.accentColor;
+          if (p.theme) ov1.theme = p.theme;
+          if (p.pos) ov1.pos = p.pos;
+          ov1.active = true;
+          this.deps.scheduleAutosave();
+          this.render();
+          this._armOv1AutoHide();
+          this.pushToLed(true);
+        });
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'ov1-preset-del';
+        del.textContent = '×';
+        del.title = 'Xóa preset này';
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ov1.presets.splice(idx, 1);
+          this.deps.scheduleAutosave();
+          this.renderOv1Presets();
+        });
+        chip.appendChild(del);
+        host.appendChild(chip);
+      });
     }
 
     render() {
@@ -388,6 +494,7 @@
       $('ov1-pos').value = ov.ov1.pos || 'bottom-left';
       $('ov1-accent').value = ov.ov1.accentColor || '#00d2ff';
       $('ov1-autohide').value = ov.ov1.autoHideSec ?? 0;
+      this.renderOv1Presets();
 
       $('ov2-active').checked = Boolean(ov.ov2.active);
       $('ov2-path-label').textContent = ov.ov2.path ? window.api.baseName(ov.ov2.path) : 'Chưa chọn logo';

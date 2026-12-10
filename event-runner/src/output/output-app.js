@@ -1522,6 +1522,37 @@
     });
   }
 
+  function updateActiveLayerVideoLoop(opts) {
+    if (!activeLayer || !activeLayer._loopEntry) return;
+    const shouldLoop = Boolean(opts && opts.loop);
+    const entry = activeLayer._loopEntry;
+    entry.loop = shouldLoop;
+    if (activeLayer._blurVideo) {
+      activeLayer._blurVideo.loop = shouldLoop;
+      if (shouldLoop && activeLayer._blurVideo.ended) {
+        activeLayer._blurVideo.currentTime = 0;
+        activeLayer._blurVideo.play().catch(() => {});
+      }
+    }
+    if (shouldLoop) {
+      if (entry.back) {
+        entry.nativeFallback = false;
+        activeLoopingVideos.add(entry);
+      } else if (entry.front) {
+        entry.nativeFallback = true;
+        entry.front.loop = true;
+      }
+      if (entry.front && entry.front.ended) {
+        entry.front.currentTime = 0;
+        entry.front.play().catch(() => {});
+      }
+    } else {
+      activeLoopingVideos.delete(entry);
+      if (entry.front) entry.front.loop = false;
+      if (entry.back) entry.back.loop = false;
+    }
+  }
+
   function fadeOutActiveVideoAudio(durationSec) {
     clearInterval(videoFadeTimer);
     if (!activeLayer || !activeLayer._videos) return;
@@ -1781,6 +1812,8 @@
       nativeFallback: false,
       destroyed: false
     };
+    layer._loopEntry = loopEntry;
+    layer._blurVideo = vBg;
 
     let transcodeAttempted = false;
     const tryAutoTranscode = (fallbackMessage) => {
@@ -2855,6 +2888,9 @@
         break;
       case 'video-audio':
         updateActiveLayerVideoAudio(cmd);
+        break;
+      case 'video-loop':
+        updateActiveLayerVideoLoop(cmd);
         break;
       case 'fade-video-audio':
         fadeOutActiveVideoAudio(cmd.durationSec ?? 2.0);

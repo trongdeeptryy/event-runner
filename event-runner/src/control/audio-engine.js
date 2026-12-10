@@ -983,18 +983,48 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this._notifyTrackListChange('stop-all', null);
     }
 
-    /** Tạm dừng / phát tiếp bài đang phát trên deck chính */
-    togglePauseActive() {
+    /** Tạm dừng / phát tiếp bài đang phát trên deck chính (có fade mượt) */
+    togglePauseActive(fadeSec = 1.2) {
       if (!this.activeDeck || !this.activeDeck.audio) return { ok: false, paused: false };
       this.ensureContext();
-      const a = this.activeDeck.audio;
-      if (a.paused) {
+      const deck = this.activeDeck;
+      const a = deck.audio;
+      const dur = Math.max(0.15, Number(fadeSec) || 1.2);
+      const now = this.ctx.currentTime;
+      const g = deck.gain && deck.gain.gain;
+
+      if (a.paused || deck._isPausing) {
+        clearTimeout(deck._pauseTimer);
+        deck._pauseTimer = null;
+        deck._isPausing = false;
+        const targetGain = deck._resumeGain !== undefined ? deck._resumeGain : 1;
+        if (g) {
+          const cur = Math.max(0, g.value);
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(cur, now);
+          g.linearRampToValueAtTime(targetGain, now + Math.min(dur, 0.8));
+        }
         a.play().catch(() => {});
-        this._notifyTrackListChange('resume', { trackId: this.activeDeck.trackId });
+        this._notifyTrackListChange('resume', { trackId: deck.trackId });
         return { ok: true, paused: false };
       }
-      a.pause();
-      this._notifyTrackListChange('pause', { trackId: this.activeDeck.trackId });
+
+      clearTimeout(deck._pauseTimer);
+      deck._isPausing = true;
+      if (g) {
+        const cur = g.value;
+        if (cur > 0.01) deck._resumeGain = cur;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(cur, now);
+        g.linearRampToValueAtTime(0, now + dur);
+      }
+      deck._pauseTimer = setTimeout(() => {
+        deck._pauseTimer = null;
+        if (deck._isPausing && deck.audio) {
+          deck.audio.pause();
+        }
+      }, dur * 1000 + 30);
+      this._notifyTrackListChange('pause', { trackId: deck.trackId });
       return { ok: true, paused: true };
     }
 
@@ -1185,6 +1215,7 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const playlistId = options.playlistId || null;
 
       const oldDeck = this.activeDeck;
+      const hadActivePlayingDeck = Boolean(oldDeck && oldDeck.audio && !oldDeck.audio.paused);
       if (oldDeck) {
         if (fadeCurrentOnPlay) {
           this._fadeOutDeck(oldDeck, crossfadeSec);
@@ -1218,14 +1249,24 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       gain.connect(this.musicBus);
 
       const targetVol = logic.clamp((track.vol ?? 100) / 100, 0, 1);
+      const effectiveFadeIn = hadActivePlayingDeck ? crossfadeSec : fadeInSec;
       const now = this.ctx.currentTime;
       gain.gain.cancelScheduledValues(now);
-      if (fadeInSec > 0.02) {
+      if (effectiveFadeIn > 0.02) {
         gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(targetVol, now + fadeInSec);
       } else {
         gain.gain.setValueAtTime(targetVol, now);
       }
+
+      let fadeInTriggered = false;
+      const triggerFadeInNow = () => {
+        if (fadeInTriggered || effectiveFadeIn <= 0.02 || !this.ctx || deck.endedHandled) return;
+        fadeInTriggered = true;
+        const t = this.ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+      };
 
       const deck = {
         origin: 'tracklist',
@@ -1299,7 +1340,8 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         }, 80);
       }
 
-      audioEl.play().catch((err) => {
+      audioEl.addEventListener('playing', triggerFadeInNow, { once: true });
+      audioEl.play().then(triggerFadeInNow).catch((err) => {
         const msg = `Không phát được "${deck.title}": ` + (err && err.message ? err.message : String(err));
         if (typeof this.onAudioError === 'function') {
           this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
@@ -1604,9 +1646,10 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         : duration;
       const effDur = effectiveEnd || duration;
       const cur = a.currentTime || 0;
+      const isPaused = Boolean((a.paused || this.activeDeck._isPausing) && !a.ended);
       return {
-        playing: !a.paused && !a.ended,
-        paused: Boolean(a.paused && !a.ended),
+        playing: !isPaused && !a.ended,
+        paused: isPaused,
         hasActiveDeck: true,
         origin: this.activeDeck.origin || 'cue',
         cueId: this.activeDeck.cueId || null,
@@ -1784,9 +1827,9 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     }
 
     /** Giải mã waveform (cache tối đa 20 file) */
-    async getWaveformPeaks(filePath, projectFilePath, numBins = 220) {
+    async getWaveformPeaks(filePath, projectFilePath, numBins = 260) {
       if (!filePath) return null;
-      const cacheKey = `${filePath}|${projectFilePath || ''}`;
+      const cacheKey = `${filePath}|${projectFilePath || ''}|${numBins}`;
       if (this.waveformCache.has(cacheKey)) {
         return this.waveformCache.get(cacheKey);
       }
@@ -1798,20 +1841,74 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       try {
         const audioBuffer = await this.ctx.decodeAudioData(res.buffer.slice(0));
         const channel = audioBuffer.getChannelData(0);
+        const sr = audioBuffer.sampleRate || 44100;
         const step = Math.max(1, Math.floor(channel.length / numBins));
+        const stride = Math.max(1, Math.floor(step / 96));
+        const effSr = sr / stride;
+
+        // Bộ lọc 1-pole tách nhanh 3 dải tần (Low ~260Hz, High ~2600Hz) cho màu sóng kiểu VirtualDJ
+        const alphaLow = 1 - Math.exp((-2 * Math.PI * 260) / effSr);
+        const alphaHigh = 1 - Math.exp((-2 * Math.PI * 2600) / effSr);
+
         const peaks = new Array(numBins);
+        const colors = new Array(numBins);
+        let lp = 0;
+        let hpLp = 0;
+        let maxPeak = 0.001;
+
         for (let i = 0; i < numBins; i++) {
           let peak = 0;
+          let sumLow = 0;
+          let sumMid = 0;
+          let sumHigh = 0;
+          let count = 0;
           const start = i * step;
           const end = Math.min(channel.length, start + step);
-          for (let j = start; j < end; j += Math.max(1, Math.floor(step / 12))) {
-            const v = Math.abs(channel[j]);
-            if (v > peak) peak = v;
+
+          for (let j = start; j < end; j += stride) {
+            const s = channel[j];
+            const abs = s < 0 ? -s : s;
+            if (abs > peak) peak = abs;
+
+            lp += alphaLow * (s - lp);
+            hpLp += alphaHigh * (s - hpLp);
+            const low = lp;
+            const high = s - hpLp;
+            const mid = hpLp - lp;
+
+            sumLow += low * low;
+            sumMid += mid * mid;
+            sumHigh += high * high;
+            count++;
           }
+
+          if (peak > maxPeak) maxPeak = peak;
           peaks[i] = peak;
+
+          const inv = count > 0 ? 1 / count : 1;
+          const eLow = Math.sqrt(sumLow * inv) * 1.15;
+          const eMid = Math.sqrt(sumMid * inv) * 1.45;
+          const eHigh = Math.sqrt(sumHigh * inv) * 1.95;
+          const total = eLow + eMid + eHigh + 1e-6;
+
+          const wLow = eLow / total;
+          const wMid = eMid / total;
+          const wHigh = eHigh / total;
+
+          // Bảng màu VirtualDJ: Bass -> Đỏ/Cam/Vàng, Mid -> Xanh lá tươi, High -> Xanh Cyan sáng
+          const r = Math.min(255, Math.round(wLow * 255 + wMid * 65 + wHigh * 55));
+          const g = Math.min(255, Math.round(wLow * 95 + wMid * 245 + wHigh * 225));
+          const b = Math.min(255, Math.round(wLow * 25 + wMid * 115 + wHigh * 255));
+          colors[i] = `rgb(${r},${g},${b})`;
         }
 
-        const entry = { duration: audioBuffer.duration, peaks };
+        // Chuẩn hóa biên độ để sóng đầy đặn đẹp mắt
+        const norm = maxPeak > 0.05 ? 1 / maxPeak : 1;
+        for (let i = 0; i < numBins; i++) {
+          peaks[i] = Math.min(1, Math.pow(peaks[i] * norm, 0.82));
+        }
+
+        const entry = { duration: audioBuffer.duration, peaks, colors };
         while (this.waveformCache.size >= this.MAX_WAVEFORM_CACHE) {
           const oldest = this.waveformCache.keys().next().value;
           this.waveformCache.delete(oldest);

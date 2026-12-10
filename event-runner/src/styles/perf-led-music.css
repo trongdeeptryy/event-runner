@@ -10,7 +10,7 @@
   border-radius: var(--radius-card, 8px);
 }
 
-.perf-led-music-panel.is-collapsed .perf-body {
+.perf-led-music-panel.is-collapsed {
   display: none;
 }
 

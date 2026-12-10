@@ -176,7 +176,7 @@
     bind() {
       // Khôi phục trạng thái thu gọn
       try {
-        const savedCollapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
+        const savedCollapsed = localStorage.getItem(COLLAPSE_KEY) !== '0';
         this._setCollapsed(savedCollapsed);
       } catch (_) {}
 
