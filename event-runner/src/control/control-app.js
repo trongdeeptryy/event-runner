@@ -724,6 +724,7 @@
       crossfadeSec: tlCfg.crossfadeSec
     });
     if (cue.aud) {
+      setFadeMusicActiveUi(false);
       audioEngine.getWaveformPeaks(cue.aud, state.projectFilePath, 260).then((res) => {
         if (res && res.peaks) {
           state.activeTrackPeaks = res.peaks;
@@ -964,7 +965,22 @@
     syncRemoteState();
   }
 
+  let musicMutedActive = false;
+
+  function setFadeMusicActiveUi(active) {
+    musicMutedActive = Boolean(active);
+    const btn = $('btn-fade-music');
+    if (btn) btn.classList.toggle('active', musicMutedActive);
+  }
+
   function fadeOutMusicPanic() {
+    const cur = audioEngine.getCurrentTrackInfo();
+    const hasLiveAudio = Boolean((cur && cur.hasActiveDeck) || audioEngine.isLiveVideoPlaying());
+    if (musicMutedActive && !hasLiveAudio) {
+      setFadeMusicActiveUi(false);
+      return;
+    }
+    setFadeMusicActiveUi(true);
     audioEngine.fadeOutCurrent(2.0);
     if (!state.rehearsalMode) {
       window.api.sendToLed({ type: 'fade-video-audio', durationSec: 2.0 });
@@ -988,6 +1004,7 @@
     state.activeTrackPeaks = null;
     state.activeTrackColors = null;
     state.blackout = false;
+    setFadeMusicActiveUi(false);
     $('btn-blackout').classList.remove('active');
     if ($('btn-top-blackout')) $('btn-top-blackout').classList.remove('active');
     if ($('btn-sw-ftb')) $('btn-sw-ftb').classList.remove('active');
@@ -1477,16 +1494,26 @@
     } catch (_) { }
   }
 
+  let lastExpandedDrawerH = 206;
+
   function setDrawerCollapsed(collapsed) {
     const drawer = $('fs-drawer');
     const toggleBtn = $('btn-drawer-toggle');
     if (!drawer) return;
-    drawer.classList.toggle('is-collapsed', Boolean(collapsed));
+    const isCol = Boolean(collapsed);
+    drawer.classList.toggle('is-collapsed', isCol);
+    if (!isCol) {
+      const curH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fs-drawer-h'));
+      if (!Number.isFinite(curH) || curH < 44) {
+        const restoreH = Math.max(120, Math.round(lastExpandedDrawerH || 206));
+        document.documentElement.style.setProperty('--fs-drawer-h', `${restoreH}px`);
+      }
+    }
     if (toggleBtn) {
-      toggleBtn.textContent = collapsed ? 'Mở rộng' : 'Thu gọn';
+      toggleBtn.textContent = isCol ? 'Mở rộng' : 'Thu gọn';
     }
     try {
-      localStorage.setItem('er_drawer_collapsed', collapsed ? '1' : '0');
+      localStorage.setItem('er_drawer_collapsed', isCol ? '1' : '0');
     } catch (_) { }
   }
 
@@ -1517,7 +1544,8 @@
       if (Number.isFinite(savedRight) && savedRight >= 270 && savedRight <= 520) {
         rootStyle.setProperty('--fs-right-w', `${savedRight}px`);
       }
-      if (Number.isFinite(savedDrawerH) && savedDrawerH >= 130 && savedDrawerH <= 440) {
+      if (Number.isFinite(savedDrawerH) && savedDrawerH >= 44 && savedDrawerH <= 560) {
+        lastExpandedDrawerH = savedDrawerH >= 96 ? savedDrawerH : 206;
         rootStyle.setProperty('--fs-drawer-h', `${savedDrawerH}px`);
       }
       const savedView = localStorage.getItem('er_cue_view');
@@ -1616,38 +1644,83 @@
     });
 
     const drawerResizer = $('fs-drawer-resizer');
-    if (drawerResizer) {
-      drawerResizer.addEventListener('pointerdown', (ev) => {
-        ev.preventDefault();
-        const drawer = $('fs-drawer');
-        const body = $('fs-drawer-body');
-        const wasCollapsed = drawer && drawer.classList.contains('is-collapsed');
-        const startY = ev.clientY;
-        const startH = wasCollapsed ? 180 : (body ? body.getBoundingClientRect().height : 205);
-        drawerResizer.classList.add('is-resizing');
-        let lastH = Math.round(startH);
+    const startDrawerDrag = (ev) => {
+      ev.preventDefault();
+      const drawer = $('fs-drawer');
+      const body = $('fs-drawer-body');
+      const wasCollapsed = Boolean(drawer && drawer.classList.contains('is-collapsed'));
+      const startY = ev.clientY;
+      const startH = wasCollapsed ? 0 : (body ? body.getBoundingClientRect().height : lastExpandedDrawerH);
+      const maxH = Math.max(320, Math.min(560, Math.round(window.innerHeight * 0.65)));
+      const COLLAPSE_THRESHOLD_PX = 42;
+      if (drawerResizer) drawerResizer.classList.add('is-resizing');
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+      let lastH = Math.round(startH);
+      let collapsedNow = wasCollapsed;
 
-        const onMove = (moveEv) => {
-          const dy = startY - moveEv.clientY;
-          const nextH = logic.clamp(startH + dy, 130, 440);
-          lastH = Math.round(nextH);
-          if (drawer && drawer.classList.contains('is-collapsed') && dy > 16) {
-            setDrawerCollapsed(false);
+      const onMove = (moveEv) => {
+        const dy = startY - moveEv.clientY;
+        const rawH = startH + dy;
+        if (rawH <= COLLAPSE_THRESHOLD_PX) {
+          collapsedNow = true;
+          if (drawer && !drawer.classList.contains('is-collapsed')) {
+            setDrawerCollapsed(true);
           }
-          document.documentElement.style.setProperty('--fs-drawer-h', `${lastH}px`);
-        };
+          if (drawerResizer) drawerResizer.classList.add('is-snap-collapse');
+          return;
+        }
+        collapsedNow = false;
+        if (drawerResizer) drawerResizer.classList.remove('is-snap-collapse');
+        const nextH = Math.round(logic.clamp(rawH, 44, maxH));
+        lastH = nextH;
+        if (nextH >= 96) {
+          lastExpandedDrawerH = nextH;
+        }
+        if (drawer && drawer.classList.contains('is-collapsed')) {
+          setDrawerCollapsed(false);
+        }
+        document.documentElement.style.setProperty('--fs-drawer-h', `${nextH}px`);
+      };
 
-        const onUp = () => {
-          drawerResizer.classList.remove('is-resizing');
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          try {
-            localStorage.setItem('er_fs_drawer_h', String(lastH));
-          } catch (_) { }
-        };
+      const onUp = () => {
+        if (drawerResizer) {
+          drawerResizer.classList.remove('is-resizing', 'is-snap-collapse');
+        }
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        try {
+          if (collapsedNow) {
+            localStorage.setItem('er_drawer_collapsed', '1');
+            localStorage.setItem('er_fs_drawer_h', String(Math.max(120, Math.round(lastExpandedDrawerH || 206))));
+          } else {
+            localStorage.setItem('er_drawer_collapsed', '0');
+            localStorage.setItem('er_fs_drawer_h', String(Math.max(44, lastH)));
+          }
+        } catch (_) { }
+      };
 
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    };
+
+    if (drawerResizer) {
+      drawerResizer.addEventListener('pointerdown', startDrawerDrag);
+      drawerResizer.addEventListener('dblclick', () => {
+        const drawer = $('fs-drawer');
+        if (drawer) setDrawerCollapsed(!drawer.classList.contains('is-collapsed'));
+      });
+    }
+    const drawerBar = document.querySelector('#fs-drawer .fs-drawer-bar');
+    if (drawerBar) {
+      drawerBar.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        if (ev.target.closest('button, input, select, a')) return;
+        startDrawerDrag(ev);
       });
     }
   }
@@ -5344,6 +5417,7 @@
           $('track-name').textContent = 'Chưa phát nhạc';
         }
         if (action === 'play' && trackObj && trackObj.file) {
+          setFadeMusicActiveUi(false);
           audioEngine.getWaveformPeaks(trackObj.file, state.projectFilePath, 260).then((res) => {
             if (res && res.peaks) {
               state.activeTrackPeaks = res.peaks;

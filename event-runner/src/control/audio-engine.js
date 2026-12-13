@@ -121,13 +121,18 @@
       this.crossFader = 0.5; // 0 = Music only, 0.5 = Balanced, 1 = SFX only
 
       this.activeDeck = null;
+      this.activeMix = null;
       this.fadingDecks = new Set();
       this.backgroundDecks = new Set();
       this.activeSfxSet = new Set();
       this.preloadedAudio = null;
       this.preloadedTrackListAudio = null;
+      this.preloadedAutomixAudio = null;
 
       this.waveformCache = new Map();
+      this.mixPointsCache = new Map();
+      this.trackAnalysisCache = new Map();
+      this._pendingAnalysisMap = new Map();
       this.MAX_WAVEFORM_CACHE = 10;
 
       // Callbacks
@@ -897,6 +902,134 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       this.preloadedTrackListAudio = { url, element: el };
     }
 
+    /** Nạp sẵn bài nhạc kế tiếp trong hàng đợi Automix để trộn tức thì (< 20ms, không hụt nhịp) */
+    preloadAutomixTrack(url) {
+      if (!url) {
+        if (this.preloadedAutomixAudio && this.preloadedAutomixAudio.element) {
+          try {
+            this.preloadedAutomixAudio.element.pause();
+            this.preloadedAutomixAudio.element.removeAttribute('src');
+            this.preloadedAutomixAudio.element.load();
+          } catch (_) {}
+        }
+        this.preloadedAutomixAudio = null;
+        return;
+      }
+      if (this.preloadedAutomixAudio && this.preloadedAutomixAudio.url === url) return;
+      if (this.preloadedAutomixAudio && this.preloadedAutomixAudio.element) {
+        try {
+          this.preloadedAutomixAudio.element.pause();
+          this.preloadedAutomixAudio.element.removeAttribute('src');
+          this.preloadedAutomixAudio.element.load();
+        } catch (_) {}
+      }
+      const el = new Audio();
+      el.preload = 'auto';
+      el.src = url;
+      el.load();
+      this.preloadedAutomixAudio = { url, element: el };
+    }
+
+    /** Lấy kết quả phân tích cấu trúc nhạc đầy đủ (cached: BPM, Beats, Phrases, Key/Camelot, LUFS) */
+    getCachedTrackAnalysis(filePath, projectFilePath) {
+      if (!filePath) return null;
+      const key = `${filePath}|${projectFilePath || ''}`;
+      return this.trackAnalysisCache.get(key) || null;
+    }
+
+    /**
+     * Phân tích cấu trúc bài nhạc theo automix-guide.md:
+     * 1) Ưu tiên đọc file sidecar `<ten_bai>.analysis.json` (nếu đã chạy scripts/analyze.py)
+     * 2) Nếu chưa có sidecar, tự động giải mã & phân tích offline bằng JS (BPM, Beat Grid, Downbeat, Phrases, Key/Camelot, LUFS)
+     */
+    async analyzeTrackFull(filePath, projectFilePath) {
+      if (!filePath) return null;
+      const key = `${filePath}|${projectFilePath || ''}`;
+      if (this.trackAnalysisCache.has(key)) {
+        return this.trackAnalysisCache.get(key);
+      }
+      if (this._pendingAnalysisMap.has(key)) {
+        return this._pendingAnalysisMap.get(key);
+      }
+
+      const promise = (async () => {
+        try {
+          // 1. Thử đọc file sidecar .analysis.json nếu có
+          if (typeof window !== 'undefined' && window.api && typeof window.api.readTrackAnalysis === 'function') {
+            try {
+              const sc = await window.api.readTrackAnalysis(filePath, projectFilePath);
+              if (sc && sc.ok && sc.data && Number(sc.data.bpm) > 0) {
+                const an = {
+                  ...sc.data,
+                  introSec: Number(sc.data.introSec) || (Array.isArray(sc.data.phrases) && sc.data.phrases[0] ? sc.data.phrases[0].time : 0),
+                  outroSec: Number(sc.data.outroSec) || Number(sc.data.duration) || 0,
+                  source: 'python-json'
+                };
+                this.trackAnalysisCache.set(key, an);
+                this.mixPointsCache.set(key, {
+                  duration: an.duration || 0,
+                  introSec: an.introSec || 0,
+                  outroSec: an.outroSec || an.duration || 0
+                });
+                return an;
+              }
+            } catch (_) {}
+          }
+
+          // 2. Phân tích trực tiếp bằng JS DSP hoàn toàn offline
+          if (typeof window === 'undefined' || !window.api || typeof window.api.readMediaBuffer !== 'function') {
+            return null;
+          }
+          const res = await window.api.readMediaBuffer(filePath, projectFilePath);
+          if (!res || !res.ok || !res.buffer) return null;
+          this.ensureContext();
+          const audioBuffer = await this.ctx.decodeAudioData(res.buffer.slice(0));
+          const channel = audioBuffer.getChannelData(0);
+          const sr = audioBuffer.sampleRate || 44100;
+          const an = typeof logic.analyzeTrackAudioBuffer === 'function'
+            ? logic.analyzeTrackAudioBuffer(channel, sr)
+            : { ...logic.detectAudioTrimPoints(channel, sr), bpm: 120, beats: [], phrases: [], key: 'C major', camelot: '8B', lufs: -14 };
+          an.source = 'js-dsp';
+
+          this.trackAnalysisCache.set(key, an);
+          this.mixPointsCache.set(key, {
+            duration: an.duration || 0,
+            introSec: an.introSec || 0,
+            outroSec: an.outroSec || an.duration || 0
+          });
+          if (this.trackAnalysisCache.size > 50) {
+            const oldest = this.trackAnalysisCache.keys().next().value;
+            this.trackAnalysisCache.delete(oldest);
+          }
+          return an;
+        } catch (_) {
+          return null;
+        } finally {
+          this._pendingAnalysisMap.delete(key);
+        }
+      })();
+
+      this._pendingAnalysisMap.set(key, promise);
+      return promise;
+    }
+
+    /** Lấy điểm bỏ khoảng lặng đầu/cuối (cached) để Automix trộn đúng đoạn nhạc thật giống Spotify */
+    getCachedMixPoints(filePath, projectFilePath) {
+      if (!filePath) return null;
+      const key = `${filePath}|${projectFilePath || ''}`;
+      return this.mixPointsCache.get(key) || null;
+    }
+
+    async analyzeTrackMixPoints(filePath, projectFilePath) {
+      const full = await this.analyzeTrackFull(filePath, projectFilePath);
+      if (!full) return null;
+      return {
+        duration: full.duration || 0,
+        introSec: full.introSec || 0,
+        outroSec: full.outroSec || full.duration || 0
+      };
+    }
+
     _notifyTrackListChange(reason, meta) {
       if (typeof this.onTrackListStateChange === 'function') {
         try {
@@ -909,20 +1042,252 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     _disposeDeck(deck) {
       if (!deck) return;
       clearTimeout(deck.disposeTimer);
+      clearTimeout(deck._pauseTimer);
       clearInterval(deck.endCheckTimer);
+      clearInterval(deck.tempoRampTimer);
+      clearTimeout(deck.tempoRampStartTimer);
       this.fadingDecks.delete(deck);
       this.backgroundDecks.delete(deck);
+      if (this.activeMix && (this.activeMix.outDeck === deck || this.activeMix.inDeck === deck)) {
+        this.activeMix = null;
+      }
       try {
         deck.audio.onended = null;
         deck.audio.onerror = null;
+        deck.audio.loop = false;
         deck.audio.pause();
         deck.audio.removeAttribute('src');
         deck.audio.load();
       } catch (_) {}
       try {
         deck.source.disconnect();
+        if (deck.trimGain) deck.trimGain.disconnect();
+        if (deck.bassEq) deck.bassEq.disconnect();
+        if (deck.sweepFilter) deck.sweepFilter.disconnect();
         deck.gain.disconnect();
       } catch (_) {}
+    }
+
+    /**
+     * Trộn đồng thời 2 deck theo kiến trúc automix-guide.md:
+     * - 128-point Equal-Power Crossfade (cos / sin)
+     * - Downbeat Center Bass Swap (-30 dB @ 200Hz ngay tại điểm giữa Tmid)
+     * - High-Pass Filter Sweep cho bài A ở nửa sau (10Hz -> 800Hz) để mở không gian cho bài B
+     * - Beatmatch tốc độ (preservesPitch = true / Key Lock) + Tempo Ramp dịu về 1.0x sau khi trộn xong
+     */
+    _startSpotifyCrossfade(oldDeck, newDeck, crossfadeSec, style = 'auto', transitionPlan = null) {
+      if (!this.ctx || !oldDeck || !newDeck) return;
+      const dur = Math.max(0.2, Number(crossfadeSec) || 6.0);
+      const curves = typeof logic.computeSpotifyCrossfadeCurves === 'function'
+        ? logic.computeSpotifyCrossfadeCurves(style, 128)
+        : null;
+      const t0 = this.ctx.currentTime + 0.015;
+      const tMid = t0 + dur * 0.5;
+      const t1 = t0 + dur;
+
+      // Ngắt onended cũ để deck đang fade out không phát nhầm sự kiện kết thúc của bài đã bàn giao
+      oldDeck.endedHandled = true;
+      try {
+        oldDeck.audio.loop = false;
+        oldDeck.audio.onended = () => {
+          this._disposeDeck(oldDeck);
+        };
+      } catch (_) {}
+      clearInterval(oldDeck.endCheckTimer);
+      clearTimeout(oldDeck.disposeTimer);
+      clearInterval(oldDeck.tempoRampTimer);
+      clearTimeout(oldDeck.tempoRampStartTimer);
+      this.backgroundDecks.delete(oldDeck);
+      this.fadingDecks.add(oldDeck);
+
+      const outStartVol = Math.max(0.001, Number(oldDeck.gain.gain.value) || oldDeck.targetVol || 1);
+      const inTargetVol = logic.clamp(newDeck.targetVol ?? 1, 0.05, 1);
+      const isBeatmatched = Boolean(transitionPlan && transitionPlan.beatmatch);
+
+      const applyCurve = (param, arr, scale = 1, fallbackStart = 0, fallbackEnd = 0) => {
+        if (!param) return;
+        try {
+          param.cancelScheduledValues(t0);
+          if (arr && arr.length >= 2 && typeof param.setValueCurveAtTime === 'function') {
+            const scaled = new Float32Array(arr.length);
+            for (let i = 0; i < arr.length; i++) scaled[i] = arr[i] * scale;
+            param.setValueAtTime(scaled[0], t0);
+            param.setValueCurveAtTime(scaled, t0, dur);
+          } else {
+            param.setValueAtTime(fallbackStart * scale, t0);
+            param.linearRampToValueAtTime(fallbackEnd * scale, t1);
+          }
+        } catch (_) {
+          try {
+            param.setValueAtTime(fallbackStart * scale, t0);
+            param.linearRampToValueAtTime(fallbackEnd * scale, t1);
+          } catch (__) {}
+        }
+      };
+
+      // 1. Equal-Power Crossfade 128 điểm
+      applyCurve(oldDeck.gain.gain, curves && curves.outGain, outStartVol, 1, 0);
+      applyCurve(newDeck.gain.gain, curves && curves.inGain, inTargetVol, 0, 1);
+
+      // 2. Bass Swap & High-Pass Sweep theo automix-guide.md
+      if (style === 'auto' || style === 'blend' || isBeatmatched) {
+        if (isBeatmatched && style === 'auto' && oldDeck.bassEq && newDeck.bassEq) {
+          // Đảo bass sắc nét đúng downbeat giữa transition (Tmid - 0.06s -> Tmid + 0.06s)
+          const swapHalf = Math.min(0.18, dur * 0.04);
+          try {
+            oldDeck.bassEq.gain.cancelScheduledValues(t0);
+            oldDeck.bassEq.gain.setValueAtTime(0, t0);
+            oldDeck.bassEq.gain.setValueAtTime(0, Math.max(t0, tMid - swapHalf));
+            oldDeck.bassEq.gain.linearRampToValueAtTime(-30, Math.min(t1, tMid + swapHalf));
+
+            newDeck.bassEq.gain.cancelScheduledValues(t0);
+            newDeck.bassEq.gain.setValueAtTime(-30, t0);
+            newDeck.bassEq.gain.setValueAtTime(-30, Math.max(t0, tMid - swapHalf));
+            newDeck.bassEq.gain.linearRampToValueAtTime(0, Math.min(t1, tMid + swapHalf));
+          } catch (_) {}
+        } else {
+          if (oldDeck.bassEq && curves) applyCurve(oldDeck.bassEq.gain, curves.outBassDb, 1, 0, -24);
+          if (newDeck.bassEq && curves) applyCurve(newDeck.bassEq.gain, curves.inBassDb, 1, -24, 0);
+        }
+
+        // High-pass sweep cho bài A ở nửa sau (10Hz -> 800Hz) đúng automix-guide.md
+        if (oldDeck.sweepFilter) {
+          try {
+            oldDeck.sweepFilter.frequency.cancelScheduledValues(t0);
+            oldDeck.sweepFilter.frequency.setValueAtTime(10, t0);
+            oldDeck.sweepFilter.frequency.setValueAtTime(10, tMid);
+            oldDeck.sweepFilter.frequency.exponentialRampToValueAtTime(800, t1);
+          } catch (_) {}
+        }
+      } else if (style === 'rise') {
+        if (oldDeck.bassEq && curves) applyCurve(oldDeck.bassEq.gain, curves.outBassDb, 1, 0, -24);
+        if (newDeck.bassEq && curves) applyCurve(newDeck.bassEq.gain, curves.inBassDb, 1, -24, 0);
+        if (newDeck.sweepFilter && curves) applyCurve(newDeck.sweepFilter.frequency, curves.inHpfHz, 1, 1400, 10);
+      } else {
+        // 'fade': EQ phẳng trong suốt
+        if (oldDeck.bassEq) oldDeck.bassEq.gain.setTargetAtTime(0, t0, 0.02);
+        if (newDeck.bassEq) newDeck.bassEq.gain.setTargetAtTime(0, t0, 0.02);
+      }
+
+      // 3. Nếu đang beatmatch lệch tempo: sau khi trộn xong (T1), kéo dần rateB về 1.0x trong 10 giây (Tempo Ramp)
+      if (newDeck.beatmatchRate && Math.abs(newDeck.beatmatchRate - 1.0) > 0.004) {
+        newDeck.tempoRampStartTimer = setTimeout(() => {
+          if (this.activeDeck !== newDeck || !newDeck.audio || newDeck.endedHandled) return;
+          const rampSteps = 40; // 40 x 250ms = 10 giây
+          const startRate = newDeck.beatmatchRate;
+          let step = 0;
+          newDeck.tempoRampTimer = setInterval(() => {
+            if (this.activeDeck !== newDeck || !newDeck.audio || newDeck.endedHandled) {
+              clearInterval(newDeck.tempoRampTimer);
+              newDeck.tempoRampTimer = null;
+              return;
+            }
+            step++;
+            const p = Math.min(1, step / rampSteps);
+            const smoothP = p * p * (3 - 2 * p);
+            const curRate = startRate + (1.0 - startRate) * smoothP;
+            newDeck.beatmatchRate = curRate;
+            try {
+              newDeck.audio.playbackRate = logic.clamp(curRate * this.playbackRate + this.pitchBendDelta, 0.5, 1.5);
+            } catch (_) {}
+            if (p >= 1) {
+              newDeck.beatmatchRate = 1.0;
+              clearInterval(newDeck.tempoRampTimer);
+              newDeck.tempoRampTimer = null;
+            }
+          }, 250);
+        }, dur * 1000 + 300);
+      }
+
+      this.activeMix = {
+        outDeck: oldDeck,
+        inDeck: newDeck,
+        startCtxTime: t0,
+        durSec: dur,
+        style: style || 'auto',
+        beatmatch: isBeatmatched,
+        beatsLen: transitionPlan ? transitionPlan.L : null,
+        outBaseVol: outStartVol,
+        inBaseVol: inTargetVol,
+        manualOverride: false
+      };
+
+      oldDeck.disposeTimer = setTimeout(() => {
+        if (this.activeMix && this.activeMix.outDeck === oldDeck && this.activeMix.manualOverride) {
+          return;
+        }
+        this._disposeDeck(oldDeck);
+      }, dur * 1000 + 250);
+    }
+
+    /** Chỉnh tay thanh Crossfader A↔B theo thời gian thực khi đang trộn 2 bài */
+    setLiveCrossfadePosition(norm0to1, activeIsB) {
+      if (!this.ctx || !this.activeMix) return false;
+      const mix = this.activeMix;
+      if (!mix.outDeck || !mix.inDeck) return false;
+      // p = 0 nghĩa là nghe 100% bài cũ (outDeck), p = 1 là nghe 100% bài mới (inDeck)
+      const sliderNorm = logic.clamp(Number(norm0to1) || 0, 0, 1);
+      const p = activeIsB ? sliderNorm : (1 - sliderNorm);
+      mix.manualOverride = true;
+      clearTimeout(mix.outDeck.disposeTimer);
+
+      const now = this.ctx.currentTime;
+      const outGainVal = Math.cos(p * Math.PI * 0.5) * mix.outBaseVol;
+      const inGainVal = Math.sin(p * Math.PI * 0.5) * mix.inBaseVol;
+      const swap = logic.clamp((p - 0.36) / 0.28, 0, 1);
+      const smoothSwap = swap * swap * (3 - 2 * swap);
+
+      try {
+        mix.outDeck.gain.gain.cancelScheduledValues(now);
+        mix.outDeck.gain.gain.setTargetAtTime(outGainVal, now, 0.015);
+        mix.inDeck.gain.gain.cancelScheduledValues(now);
+        mix.inDeck.gain.gain.setTargetAtTime(inGainVal, now, 0.015);
+        if (mix.outDeck.bassEq) {
+          mix.outDeck.bassEq.gain.cancelScheduledValues(now);
+          mix.outDeck.bassEq.gain.setTargetAtTime(-22 * smoothSwap, now, 0.02);
+        }
+        if (mix.inDeck.bassEq) {
+          mix.inDeck.bassEq.gain.cancelScheduledValues(now);
+          mix.inDeck.bassEq.gain.setTargetAtTime(-22 * (1 - smoothSwap), now, 0.02);
+        }
+      } catch (_) {}
+      return true;
+    }
+
+    /** Trả về trạng thái 2 deck đang trộn song song (cho hiển thị Deck A / B realtime) */
+    getActiveMixInfo() {
+      if (!this.ctx || !this.activeMix) return null;
+      const m = this.activeMix;
+      const outA = m.outDeck && m.outDeck.audio;
+      const inA = m.inDeck && m.inDeck.audio;
+      if (!outA || !inA) return null;
+      const progress = logic.clamp((this.ctx.currentTime - m.startCtxTime) / Math.max(0.1, m.durSec), 0, 1);
+      return {
+        active: progress < 1 || m.manualOverride,
+        progress,
+        style: m.style,
+        beatmatch: Boolean(m.beatmatch),
+        beatsLen: m.beatsLen || null,
+        outTrackId: m.outDeck.trackId,
+        outCurrentTime: outA.currentTime || 0,
+        outDuration: Number.isFinite(outA.duration) ? outA.duration : 0,
+        inTrackId: m.inDeck.trackId,
+        inCurrentTime: inA.currentTime || 0,
+        inDuration: Number.isFinite(inA.duration) ? inA.duration : 0
+      };
+    }
+
+    /** Bật/tắt lặp lại bài hiện tại (Loop cả bài nhạc — mượt không ngắt quãng) */
+    setTrackLoop(enabled) {
+      const flag = Boolean(enabled);
+      if (!this.activeDeck || this.activeDeck.origin !== 'tracklist') return flag;
+      const deck = this.activeDeck;
+      deck.loopTrack = flag;
+      if (deck.audio) {
+        const hasCustomTrim = (deck.startAt > 0.05) || (deck.endAt > deck.startAt);
+        deck.audio.loop = Boolean(flag && !hasCustomTrim);
+      }
+      return flag;
     }
 
     /** Tắt dần một deck rồi giải phóng */
@@ -954,13 +1319,17 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       }, dur * 1000 + 80);
     }
 
-    /** Tắt dần bài đang phát (Nút F - 2s hoặc Shift+F - 3s), bao gồm cả Cue lẫn Track List */
+    /** Tắt dần bài đang phát (Nút F - 2s hoặc Shift+F - 3s), bao gồm cả Cue, Track List & 2 deck đang Automix */
     fadeOutCurrent(fadeSec = 2.0) {
+      this.activeMix = null;
       if (this.activeDeck) {
         this._fadeOutDeck(this.activeDeck, fadeSec);
       }
       for (const bg of Array.from(this.backgroundDecks)) {
         this._fadeOutDeck(bg, fadeSec);
+      }
+      for (const fd of Array.from(this.fadingDecks)) {
+        this._fadeOutDeck(fd, Math.min(fadeSec, 0.8));
       }
     }
 
@@ -1202,21 +1571,45 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     }
 
     /**
-     * Phát một bài nhạc từ Track List thủ công qua CÙNG musicBus -> masterGain -> analyser -> bass-onset
+     * Phát một bài nhạc từ Track List / Automix qua CÙNG musicBus -> masterGain -> analyser -> bass-onset
+     * Hỗ trợ Spotify-style Equal-Power Crossfade + Center Bass Swap EQ + Smart Intro Trim + Seamless Loop.
      */
     playTrackListItem(track, resolvedUrl, opts) {
       if (!track || !resolvedUrl) return false;
       this.ensureContext();
 
       const options = opts && typeof opts === 'object' ? opts : {};
-      const fadeInSec = Math.max(0, Number(options.fadeInSec ?? 0.5));
+      const fadeInSec = Math.max(0, Number(options.fadeInSec ?? 0.35));
       const crossfadeSec = Math.max(0, Number(options.crossfadeSec ?? 1.5));
       const fadeCurrentOnPlay = options.fadeCurrentOnPlay !== undefined ? Boolean(options.fadeCurrentOnPlay) : true;
       const playlistId = options.playlistId || null;
+      const isAutomix = Boolean(options.isAutomix);
+      const automixStyle = options.automixStyle || 'auto';
+      const loopTrack = Boolean(options.loopTrack);
+      const introTrimSec = Math.max(0, Number(options.introTrimSec) || 0);
+      const transitionPlan = options.transitionPlan || null;
+      const lufsTrimGain = isAutomix
+        ? logic.clamp(Number(options.trimGain ?? (transitionPlan && transitionPlan.trimGainB) ?? 1.0), 0.35, 2.0)
+        : 1.0;
+      const beatmatchRate = (isAutomix && transitionPlan && transitionPlan.beatmatch && Number(transitionPlan.rateB) > 0)
+        ? logic.clamp(Number(transitionPlan.rateB), 0.9, 1.1)
+        : 1.0;
 
       const oldDeck = this.activeDeck;
-      const hadActivePlayingDeck = Boolean(oldDeck && oldDeck.audio && !oldDeck.audio.paused);
-      if (oldDeck) {
+      const hadActivePlayingDeck = Boolean(oldDeck && oldDeck.audio && !oldDeck.audio.paused && !oldDeck.audio.ended);
+      const useSpotifyMix = Boolean(hadActivePlayingDeck && fadeCurrentOnPlay && crossfadeSec > 0.15);
+
+      // Dọn các deck đang fade dở từ lần chuyển trước (không chạm vào oldDeck nếu chuẩn bị mix trực tiếp)
+      if (fadeCurrentOnPlay) {
+        for (const bg of Array.from(this.backgroundDecks)) {
+          if (bg !== oldDeck) this._fadeOutDeck(bg, Math.min(crossfadeSec, 1.0));
+        }
+        for (const fd of Array.from(this.fadingDecks)) {
+          if (fd !== oldDeck) this._fadeOutDeck(fd, 0.35);
+        }
+      }
+
+      if (oldDeck && !useSpotifyMix) {
         if (fadeCurrentOnPlay) {
           this._fadeOutDeck(oldDeck, crossfadeSec);
         } else if (oldDeck.origin === 'tracklist' && oldDeck.trackId === track.id) {
@@ -1226,15 +1619,15 @@ registerProcessor('bass-onset', BassOnsetProcessor);
           this.activeDeck = null;
         }
       }
-      if (fadeCurrentOnPlay) {
-        for (const bg of Array.from(this.backgroundDecks)) {
-          this._fadeOutDeck(bg, crossfadeSec);
-        }
+      if (!useSpotifyMix) {
+        this.resetBassDetector();
       }
-      this.resetBassDetector();
 
       let audioEl;
-      if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.url === resolvedUrl) {
+      if (this.preloadedAutomixAudio && this.preloadedAutomixAudio.url === resolvedUrl) {
+        audioEl = this.preloadedAutomixAudio.element;
+        this.preloadedAutomixAudio = null;
+      } else if (this.preloadedTrackListAudio && this.preloadedTrackListAudio.url === resolvedUrl) {
         audioEl = this.preloadedTrackListAudio.element;
         this.preloadedTrackListAudio = null;
       } else {
@@ -1244,12 +1637,29 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       }
 
       const source = this.ctx.createMediaElementSource(audioEl);
+      // Chuỗi DSP chuẩn automix-guide.md: source -> trim (LUFS -14dB) -> lowshelf (200Hz) -> highpass (10Hz) -> fader -> musicBus
+      const trimGain = this.ctx.createGain();
+      trimGain.gain.value = lufsTrimGain;
+
+      const bassEq = this.ctx.createBiquadFilter();
+      bassEq.type = 'lowshelf';
+      bassEq.frequency.value = 200;
+      bassEq.gain.value = 0;
+
+      const sweepFilter = this.ctx.createBiquadFilter();
+      sweepFilter.type = 'highpass';
+      sweepFilter.frequency.value = 10;
+      sweepFilter.Q.value = 0.707;
+
       const gain = this.ctx.createGain();
-      source.connect(gain);
+      source.connect(trimGain);
+      trimGain.connect(bassEq);
+      bassEq.connect(sweepFilter);
+      sweepFilter.connect(gain);
       gain.connect(this.musicBus);
 
       const targetVol = logic.clamp((track.vol ?? 100) / 100, 0, 1);
-      const effectiveFadeIn = hadActivePlayingDeck ? crossfadeSec : fadeInSec;
+      const effectiveFadeIn = useSpotifyMix ? crossfadeSec : fadeInSec;
       const now = this.ctx.currentTime;
       gain.gain.cancelScheduledValues(now);
       if (effectiveFadeIn > 0.02) {
@@ -1258,38 +1668,100 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         gain.gain.setValueAtTime(targetVol, now);
       }
 
-      let fadeInTriggered = false;
-      const triggerFadeInNow = () => {
-        if (fadeInTriggered || effectiveFadeIn <= 0.02 || !this.ctx || deck.endedHandled) return;
-        fadeInTriggered = true;
-        const t = this.ctx.currentTime;
-        gain.gain.cancelScheduledValues(t);
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
-      };
+      const effectiveStartAt = Math.max(
+        Math.max(0, Number(track.startAt) || 0),
+        isAutomix && !(Number(track.startAt) > 0) ? introTrimSec : 0
+      );
+      const effectiveEndAt = Math.max(0, Number(track.endAt) || 0);
 
       const deck = {
         origin: 'tracklist',
         cueId: null,
         trackId: track.id,
         playlistId,
+        isAutomix,
         title: track.title || window.api.baseName(track.file || ''),
         fileName: window.api.baseName(track.file || ''),
         url: resolvedUrl,
         audio: audioEl,
         source,
+        trimGain,
+        bassEq,
+        sweepFilter,
         gain,
-        startAt: Math.max(0, Number(track.startAt) || 0),
-        endAt: Math.max(0, Number(track.endAt) || 0),
+        targetVol,
+        beatmatchRate,
+        loopTrack,
+        startAt: effectiveStartAt,
+        endAt: effectiveEndAt,
         disposeTimer: null,
         endCheckTimer: null,
+        tempoRampTimer: null,
+        tempoRampStartTimer: null,
         endedHandled: false
       };
 
+      // Nếu không có mốc cắt đầu/cuối tùy chỉnh thì bật luôn HTML5 audio.loop cho Loop mượt 0ms!
+      const hasCustomTrim = (deck.startAt > 0.05) || (deck.endAt > deck.startAt);
+      audioEl.loop = Boolean(deck.loopTrack && !hasCustomTrim);
+
+      let fadeInTriggered = false;
+      const triggerFadeInNow = () => {
+        if (fadeInTriggered || !this.ctx || deck.endedHandled) return;
+        fadeInTriggered = true;
+        if (useSpotifyMix && oldDeck && !oldDeck.endedHandled) {
+          this._startSpotifyCrossfade(oldDeck, deck, crossfadeSec, automixStyle, transitionPlan);
+          return;
+        }
+        if (effectiveFadeIn <= 0.02) return;
+        const t = this.ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(0, t);
+        // Smooth S-curve fade-in cho lần bấm phát đầu tiên
+        const steps = 24;
+        const arr = new Float32Array(steps);
+        for (let i = 0; i < steps; i++) {
+          const p = i / (steps - 1);
+          arr[i] = Math.sin(p * Math.PI * 0.5) * targetVol;
+        }
+        if (typeof gain.gain.setValueCurveAtTime === 'function') {
+          try {
+            gain.gain.setValueCurveAtTime(arr, t, effectiveFadeIn);
+            return;
+          } catch (_) {}
+        }
+        gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+      };
+
       this.activeDeck = deck;
+      try {
+        const effRate = logic.clamp(this.playbackRate * beatmatchRate + this.pitchBendDelta, 0.5, 1.5);
+        audioEl.playbackRate = effRate;
+        if ('preservesPitch' in audioEl) {
+          audioEl.preservesPitch = true; // Key Lock tự động giữ đúng tông khi beatmatch!
+        }
+      } catch (_) {}
+
+      const loopRestartDeck = () => {
+        if (!deck.audio || deck.endedHandled) return false;
+        try {
+          deck.audio.currentTime = Math.max(0, deck.startAt || 0);
+          if (deck.audio.paused) {
+            deck.audio.play().catch(() => {});
+          }
+          this._notifyTrackListChange('loop-restart', { trackId: deck.trackId, playlistId: deck.playlistId });
+          return true;
+        } catch (_) {
+          return false;
+        }
+      };
 
       const triggerEnd = () => {
         if (deck.endedHandled) return;
+        // Nếu đang bật Loop cho bài này thì tự quay lại đầu bài mượt mà (KHÔNG kết thúc!)
+        if (deck.loopTrack && this.activeDeck === deck) {
+          if (loopRestartDeck()) return;
+        }
         deck.endedHandled = true;
         const wasActive = this.activeDeck === deck;
         this._disposeDeck(deck);
@@ -1308,6 +1780,10 @@ registerProcessor('bass-onset', BassOnsetProcessor);
 
       audioEl.onended = triggerEnd;
       audioEl.onerror = () => {
+        // Nếu bài mới lỗi khi đang định mix thì vẫn giữ bài cũ hoặc hạ mượt an toàn
+        if (useSpotifyMix && oldDeck && !oldDeck.endedHandled) {
+          this._fadeOutDeck(oldDeck, 0.5);
+        }
         const msg = `Không phát được bài "${deck.title}" (thiếu file hoặc định dạng không hỗ trợ).`;
         if (typeof this.onAudioError === 'function') {
           this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
@@ -1320,7 +1796,7 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       if (deck.startAt > 0) {
         const applyStart = () => {
           try {
-            if (deck.startAt < (audioEl.duration || Infinity)) {
+            if (deck.startAt < (audioEl.duration || Infinity) - 1) {
               audioEl.currentTime = deck.startAt;
             }
           } catch (_) {}
@@ -1335,13 +1811,20 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       if (deck.endAt > deck.startAt) {
         deck.endCheckTimer = setInterval(() => {
           if (audioEl.currentTime >= deck.endAt) {
-            triggerEnd();
+            if (deck.loopTrack && this.activeDeck === deck) {
+              loopRestartDeck();
+            } else {
+              triggerEnd();
+            }
           }
-        }, 80);
+        }, 60);
       }
 
       audioEl.addEventListener('playing', triggerFadeInNow, { once: true });
       audioEl.play().then(triggerFadeInNow).catch((err) => {
+        if (useSpotifyMix && oldDeck && !oldDeck.endedHandled) {
+          this._fadeOutDeck(oldDeck, 0.5);
+        }
         const msg = `Không phát được "${deck.title}": ` + (err && err.message ? err.message : String(err));
         if (typeof this.onAudioError === 'function') {
           this.onAudioError({ origin: 'tracklist', trackId: track.id, path: track.file, message: msg });
@@ -1909,6 +2392,20 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         }
 
         const entry = { duration: audioBuffer.duration, peaks, colors };
+        // Tận dụng luôn AudioBuffer vừa giải mã để phân tích cấu trúc nhạc cho Automix (không giải mã 2 lần)
+        const mixKey = `${filePath}|${projectFilePath || ''}`;
+        if (!this.trackAnalysisCache.has(mixKey) && typeof logic.analyzeTrackAudioBuffer === 'function') {
+          const an = logic.analyzeTrackAudioBuffer(channel, sr);
+          an.source = 'js-dsp';
+          this.trackAnalysisCache.set(mixKey, an);
+          this.mixPointsCache.set(mixKey, {
+            duration: an.duration || audioBuffer.duration,
+            introSec: an.introSec || 0,
+            outroSec: an.outroSec || audioBuffer.duration
+          });
+        } else if (!this.mixPointsCache.has(mixKey) && typeof logic.detectAudioTrimPoints === 'function') {
+          this.mixPointsCache.set(mixKey, logic.detectAudioTrimPoints(channel, sr));
+        }
         while (this.waveformCache.size >= this.MAX_WAVEFORM_CACHE) {
           const oldest = this.waveformCache.keys().next().value;
           this.waveformCache.delete(oldest);

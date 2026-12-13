@@ -529,3 +529,122 @@ test('30. migrateProject(oldJson) mở dự án cũ không có playlists không 
   assert.equal(withPl.project.playlists[0].tracks[0].plannedTime, '20:15');
   assert.equal(withPl.project.playlists[0].tracks[0].status, 'idle');
 });
+
+test('31. computeSpotifyCrossfadeCurves: Equal-Power không hụt âm lượng giữa và đảo bass Center Bass Swap chuẩn Spotify', () => {
+  const auto = logic.computeSpotifyCrossfadeCurves('auto', 64);
+  assert.equal(auto.outGain.length, 64);
+  assert.equal(auto.inGain.length, 64);
+  assert.equal(auto.outGain[0], 1);
+  assert.equal(auto.outGain[63], 0);
+  assert.equal(auto.inGain[0], 0);
+  assert.equal(auto.inGain[63], 1);
+
+  // Kiểm tra bảo toàn năng lượng (Equal-Power: out^2 + in^2 ≈ 1 tại mọi điểm)
+  for (let i = 0; i < 64; i++) {
+    const pwr = auto.outGain[i] * auto.outGain[i] + auto.inGain[i] * auto.inGain[i];
+    assert.ok(Math.abs(pwr - 1) < 1e-4, `Điểm ${i} bị hụt/lệch năng lượng: ${pwr}`);
+  }
+  // Center Bass Swap: đầu mix bài mới cắt bass (-22dB), bài cũ giữ nguyên (0dB); cuối mix đảo ngược hoàn toàn
+  assert.ok(auto.inBassDb[0] <= -20);
+  assert.equal(auto.outBassDb[0], 0);
+  assert.equal(auto.inBassDb[63], 0);
+  assert.ok(auto.outBassDb[63] <= -20);
+
+  // Chế độ Rise có quét High-Pass từ ~1400Hz xuống 20Hz
+  const rise = logic.computeSpotifyCrossfadeCurves('rise', 64);
+  assert.ok(rise.inHpfHz[0] >= 1200);
+  assert.equal(rise.inHpfHz[63], 20);
+});
+
+test('32. detectAudioTrimPoints: bỏ chính xác khoảng lặng đầu/cuối khi Automix mà không cắt mất nhạc thật', () => {
+  const sr = 10000;
+  const totalSec = 20;
+  const buf = new Float32Array(sr * totalSec);
+  // 2s im lặng đầu, 14s nhạc thật (2s..16s), 4s im lặng cuối (16s..20s)
+  for (let i = Math.floor(2 * sr); i < Math.floor(16 * sr); i++) {
+    buf[i] = 0.25 * Math.sin(2 * Math.PI * 220 * (i / sr));
+  }
+  const pts = logic.detectAudioTrimPoints(buf, sr);
+  assert.ok(pts.introSec >= 1.7 && pts.introSec <= 2.05, `introSec lệch: ${pts.introSec}`);
+  assert.ok(pts.outroSec >= 15.9 && pts.outroSec <= 16.5, `outroSec lệch: ${pts.outroSec}`);
+});
+
+test('33. automix-guide.md: Camelot compatibility, LUFS trim & Smart Sort theo BPM + Tông', () => {
+  assert.equal(logic.camelotCompat('8A', '8A'), 1.0);
+  assert.equal(logic.camelotCompat('8A', '8B'), 0.9);
+  assert.equal(logic.camelotCompat('12A', '1A'), 0.9);
+  assert.equal(logic.camelotCompat('8A', '3B'), 0.3);
+
+  assert.ok(Math.abs(logic.computeLufsTrimGain(-14) - 1.0) < 1e-6);
+  assert.ok(logic.computeLufsTrimGain(-8) < 0.6); // bài quá to được giảm gain
+  assert.ok(logic.computeLufsTrimGain(-20) > 1.5); // bài nhỏ được nâng gain (tối đa 2.0)
+
+  const tracks = [
+    { id: 't1', title: 'Track 1' },
+    { id: 't2', title: 'Track 2' },
+    { id: 't3', title: 'Track 3' },
+    { id: 't4', title: 'Track 4' }
+  ];
+  const anMap = {
+    t1: { bpm: 126, camelot: '8A' },
+    t2: { bpm: 100, camelot: '2B' },
+    t3: { bpm: 128, camelot: '9A' },
+    t4: { bpm: 127, camelot: '8A' }
+  };
+  const sorted = logic.sortTracksForAutomix(tracks, anMap, 't1');
+  // Từ t1 (126/8A), bài hợp nhất kế tiếp phải là t4 (127/8A), rồi t3 (128/9A), cuối cùng mới tới t2 (100/2B)
+  assert.deepEqual(sorted.map((t) => t.id), ['t1', 't4', 't3', 't2']);
+});
+
+test('34. automix-guide.md: analyzeTrackAudioBuffer (120 BPM kick + hợp âm Am) & planAutomixTransition', () => {
+  const sr = 22050;
+  const totalSec = 36;
+  const buf = new Float32Array(sr * totalSec);
+  // Tạo tiếng kick đều đặn 120 BPM (mỗi 0.5s) + hợp âm A minor (A3 220Hz, C4 261.63Hz, E4 329.63Hz)
+  // 40% cuối giảm năng lượng mô phỏng outro
+  for (let i = 0; i < buf.length; i++) {
+    const t = i / sr;
+    const beatPos = t % 0.5;
+    const kickEnv = Math.exp(-beatPos * 28);
+    const kickFreq = 55 + 95 * Math.exp(-beatPos * 45);
+    const kick = kickEnv * Math.sin(2 * Math.PI * kickFreq * beatPos) * 0.55;
+    const isOutro = t >= 24;
+    const chordGain = isOutro ? 0.06 : 0.14;
+    const chord = chordGain * (
+      Math.sin(2 * Math.PI * 220 * t) +
+      Math.sin(2 * Math.PI * 261.63 * t) +
+      Math.sin(2 * Math.PI * 329.63 * t)
+    );
+    buf[i] = (isOutro ? 0.45 : 1.0) * kick + chord;
+  }
+
+  const an = logic.analyzeTrackAudioBuffer(buf, sr);
+  assert.ok(Math.abs(an.bpm - 120) <= 2.5, `BPM ước lượng lệch quá xa 120: ${an.bpm}`);
+  assert.ok(an.beats.length >= 60, `Quá ít beat: ${an.beats.length}`);
+  assert.ok(an.phrases.length >= 3, `Quá ít câu nhạc: ${an.phrases.length}`);
+  assert.ok(typeof an.camelot === 'string' && /^(?:[1-9]|1[0-2])[AB]$/.test(an.camelot), `Camelot không hợp lệ: ${an.camelot}`);
+  assert.ok(an.lufs < -5 && an.lufs > -35, `LUFS bất thường: ${an.lufs}`);
+
+  // Lập kế hoạch chuyển sang bài B hợp BPM (122 BPM) và hợp tông Camelot -> beatmatch = true, L = 32 beat
+  const anB = {
+    duration: 180,
+    bpm: 122,
+    beats: [0.5, 1.0, 1.5],
+    phrases: [{ time: 0.5, beat_index: 0, energy_after: 0.3 }],
+    camelot: an.camelot,
+    lufs: -10
+  };
+  const planMatch = logic.planAutomixTransition(an, anB, { currentPosSec: 5, rate: 1, duration: an.duration });
+  assert.equal(planMatch.beatmatch, true);
+  assert.equal(planMatch.L, 32);
+  assert.ok(Math.abs(planMatch.rateB - (an.bpm / 122)) < 0.01);
+  assert.equal(planMatch.mixInPos, 0.5);
+  assert.ok(planMatch.trimGainB < 1.0); // -10 LUFS giảm nhẹ về -14 LUFS
+
+  // Lập kế hoạch chuyển sang bài C lệch BPM lớn (95 BPM) -> beatmatch = false, L = 8 beat
+  const anC = { ...anB, bpm: 95, camelot: '1B' };
+  const planNoMatch = logic.planAutomixTransition(an, anC, { currentPosSec: 5, rate: 1, duration: an.duration });
+  assert.equal(planNoMatch.beatmatch, false);
+  assert.equal(planNoMatch.rateB, 1.0);
+  assert.equal(planNoMatch.L, 8);
+});

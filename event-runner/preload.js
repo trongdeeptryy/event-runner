@@ -126,6 +126,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('media:checkExists', { paths, projectFilePath }),
   readMediaBuffer: (filePath, projectFilePath) =>
     ipcRenderer.invoke('media:readBuffer', { filePath, projectFilePath }),
+  readTrackAnalysis: (filePath, projectFilePath) =>
+    ipcRenderer.invoke('media:readAnalysis', { filePath, projectFilePath }),
 
   // Nhật ký show
   appendShowLog: (line) => ipcRenderer.invoke('log:append', line),

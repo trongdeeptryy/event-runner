@@ -2004,6 +2004,25 @@ function registerIpcHandlers() {
     }
   });
 
+  // Đọc file phân tích cấu trúc nhạc sidecar (.analysis.json tạo bởi scripts/analyze.py) nếu có
+  ipcMain.handle('media:readAnalysis', async (_event, { filePath, projectFilePath }) => {
+    const resolved = resolveMediaPath(filePath, projectFilePath);
+    if (!resolved) return { ok: false };
+    const parsed = path.parse(resolved);
+    const sidecarPath = path.join(parsed.dir, `${parsed.name}.analysis.json`);
+    if (!fs.existsSync(sidecarPath)) return { ok: false };
+    try {
+      const raw = fs.readFileSync(sidecarPath, 'utf8');
+      const data = JSON.parse(raw);
+      if (data && typeof data === 'object' && Number(data.bpm) > 0) {
+        return { ok: true, data, source: 'sidecar' };
+      }
+      return { ok: false };
+    } catch (_) {
+      return { ok: false };
+    }
+  });
+
   ipcMain.handle('media:resolveUrl', (_event, { filePath, projectFilePath }) => {
     return toSafeFileUrl(filePath, projectFilePath);
   });

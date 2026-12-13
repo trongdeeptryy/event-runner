@@ -976,19 +976,773 @@
     return String(Number(m[1])).padStart(2, '0') + ':' + m[2];
   }
 
+  const VALID_AUTOMIX_STYLES = ['auto', 'fade', 'rise', 'blend'];
+
   /**
-   * Chuẩn hóa cấu hình trộn âm cho Track List nhạc thủ công
+   * Chuẩn hóa cấu hình trộn âm cho Track List nhạc thủ công & Automix
    */
   function createDefaultTrackListConfig(overrides) {
     const src = overrides && typeof overrides === 'object' ? overrides : {};
     return {
-      crossfadeSec: clamp(src.crossfadeSec ?? 1.5, 0, 5),
+      crossfadeSec: clamp(src.crossfadeSec ?? 1.5, 0, 12),
       fadeInSec: clamp(src.fadeInSec ?? 0.5, 0, 5),
       fadeCurrentOnPlay: src.fadeCurrentOnPlay !== undefined ? Boolean(src.fadeCurrentOnPlay) : true,
       fadeTrackOnCueAudio: src.fadeTrackOnCueAudio !== undefined ? Boolean(src.fadeTrackOnCueAudio) : true,
       allowSeek: src.allowSeek !== undefined ? Boolean(src.allowSeek) : true,
       automix: Boolean(src.automix),
+      automixLoop: src.automixLoop !== undefined ? Boolean(src.automixLoop) : true,
+      automixCrossfadeSec: clamp(src.automixCrossfadeSec ?? 6.0, 1.5, 12),
+      automixStyle: VALID_AUTOMIX_STYLES.includes(src.automixStyle) ? src.automixStyle : 'auto',
       loopTrack: Boolean(src.loopTrack)
+    };
+  }
+
+  /**
+   * Tính đường cong trộn âm kiểu Spotify (Equal-Power S-Curve + Center Bass Swap EQ + Filter Sweep)
+   * Trả về mảng Float32Array để nạp trực tiếp vào Web Audio setValueCurveAtTime (mượt cấp phần cứng).
+   */
+  function computeSpotifyCrossfadeCurves(style = 'auto', steps = 64) {
+    const n = Math.max(8, Math.min(256, Math.floor(Number(steps) || 64)));
+    const mode = VALID_AUTOMIX_STYLES.includes(style) ? style : 'auto';
+    const outGain = new Float32Array(n);
+    const inGain = new Float32Array(n);
+    const outBassDb = new Float32Array(n);
+    const inBassDb = new Float32Array(n);
+    const inHpfHz = new Float32Array(n);
+    const smoothstep = (x) => {
+      const c = clamp(x, 0, 1);
+      return c * c * (3 - 2 * c);
+    };
+
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const s = smoothstep(t);
+
+      if (mode === 'fade') {
+        // Equal-power thuần túy: không hụt âm lượng ở giữa, EQ phẳng
+        outGain[i] = Math.cos(t * Math.PI * 0.5);
+        inGain[i] = Math.sin(t * Math.PI * 0.5);
+        outBassDb[i] = 0;
+        inBassDb[i] = 0;
+        inHpfHz[i] = 20;
+      } else if (mode === 'rise') {
+        // DJ Rise: bài mới vào qua High-Pass Sweep 1400Hz -> 20Hz + đảo bass giữa bản mix
+        outGain[i] = Math.cos(s * Math.PI * 0.5);
+        inGain[i] = Math.sin(s * Math.PI * 0.5);
+        const swap = smoothstep((t - 0.38) / 0.26);
+        outBassDb[i] = -24 * swap;
+        inBassDb[i] = -24 * (1 - swap);
+        const filtNorm = clamp(t / 0.62, 0, 1);
+        inHpfHz[i] = 1400 * Math.pow(20 / 1400, smoothstep(filtNorm));
+      } else if (mode === 'blend') {
+        // Long Blend: giữ 2 bài chồng âm dài ở đoạn giữa + tự bù nhẹ headroom chống vỡ tiếng + đảo bass
+        const inNorm = smoothstep(t / 0.48);
+        const outNorm = smoothstep((t - 0.50) / 0.50);
+        const rawIn = Math.sin(inNorm * Math.PI * 0.5);
+        const rawOut = Math.cos(outNorm * Math.PI * 0.5);
+        const overlapEnergy = Math.sqrt(rawIn * rawIn + rawOut * rawOut);
+        const headroom = overlapEnergy > 1 ? (1 / Math.pow(overlapEnergy, 0.55)) : 1;
+        inGain[i] = rawIn * headroom;
+        outGain[i] = rawOut * headroom;
+        const swap = smoothstep((t - 0.36) / 0.28);
+        outBassDb[i] = -24 * swap;
+        inBassDb[i] = -24 * (1 - swap);
+        const filtNorm = clamp(t / 0.42, 0, 1);
+        inHpfHz[i] = 280 * Math.pow(20 / 280, smoothstep(filtNorm));
+      } else {
+        // 'auto' — chuẩn Spotify Auto: Smooth Equal-Power S-Curve + Center Bass Swap (180Hz)
+        outGain[i] = Math.cos(s * Math.PI * 0.5);
+        inGain[i] = Math.sin(s * Math.PI * 0.5);
+        const swap = smoothstep((t - 0.36) / 0.28);
+        outBassDb[i] = -22 * swap;
+        inBassDb[i] = -22 * (1 - swap);
+        inHpfHz[i] = 20;
+      }
+    }
+
+    // Chốt chính xác 2 điểm đầu/cuối tránh sai số dấu phẩy động & -0
+    for (let i = 0; i < n; i++) {
+      if (outBassDb[i] === 0) outBassDb[i] = 0;
+      if (inBassDb[i] === 0) inBassDb[i] = 0;
+    }
+    outGain[0] = 1;
+    outGain[n - 1] = 0;
+    inGain[0] = 0;
+    inGain[n - 1] = 1;
+    inBassDb[n - 1] = 0;
+    inHpfHz[n - 1] = 20;
+
+    return { outGain, inGain, outBassDb, inBassDb, inHpfHz };
+  }
+
+  /**
+   * Quét RMS đầu/cuối mẫu âm thanh để bỏ khoảng lặng chết khi Automix (giống Smart Intro/Outro Spotify)
+   */
+  function detectAudioTrimPoints(samples, sampleRate) {
+    const sr = Number(sampleRate) > 0 ? Number(sampleRate) : 44100;
+    if (!samples || !samples.length) {
+      return { duration: 0, introSec: 0, outroSec: 0 };
+    }
+    const duration = samples.length / sr;
+    const frameSize = Math.max(256, Math.floor(sr * 0.05)); // 50ms mỗi khung
+    const totalFrames = Math.floor(samples.length / frameSize);
+    if (totalFrames <= 2) {
+      return { duration, introSec: 0, outroSec: duration };
+    }
+
+    const introThresh = 0.014; // ~ -37 dB
+    const outroThresh = 0.018; // ~ -35 dB
+    const calcRms = (frameIdx) => {
+      const start = frameIdx * frameSize;
+      const end = Math.min(samples.length, start + frameSize);
+      let sumSq = 0;
+      const stride = Math.max(1, Math.floor((end - start) / 64));
+      let count = 0;
+      for (let j = start; j < end; j += stride) {
+        const v = samples[j];
+        sumSq += v * v;
+        count++;
+      }
+      return count > 0 ? Math.sqrt(sumSq / count) : 0;
+    };
+
+    let introFrame = 0;
+    const maxIntroFrame = Math.min(totalFrames - 1, Math.floor(Math.min(8, duration * 0.2) / 0.05));
+    for (let f = 0; f <= maxIntroFrame; f++) {
+      if (calcRms(f) >= introThresh) {
+        introFrame = f;
+        break;
+      }
+    }
+    const introSec = Math.max(0, introFrame * 0.05 - 0.12);
+
+    let outroFrame = totalFrames - 1;
+    const minOutroFrame = Math.floor(totalFrames * 0.5);
+    for (let f = totalFrames - 1; f >= minOutroFrame; f--) {
+      if (calcRms(f) >= outroThresh) {
+        outroFrame = f;
+        break;
+      }
+    }
+    const outroSec = clamp((outroFrame + 1) * 0.05 + 0.25, duration * 0.5, duration);
+
+    return { duration, introSec, outroSec };
+  }
+
+  // ==================== AUTOMIX PHÂN TÍCH CẤU TRÚC NHẠC (THEO automix-guide.md) ====================
+  const KRUMHANSL_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+  const KRUMHANSL_MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+  const CHROMA_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const CAMELOT_MAJOR = {
+    B: '1B', 'F#': '2B', 'C#': '3B', 'G#': '4B', 'D#': '5B', 'A#': '6B',
+    F: '7B', C: '8B', G: '9B', D: '10B', A: '11B', E: '12B'
+  };
+  const CAMELOT_MINOR = {
+    'G#': '1A', 'D#': '2A', 'A#': '3A', F: '4A', C: '5A', G: '6A',
+    D: '7A', A: '8A', E: '9A', B: '10A', 'F#': '11A', 'C#': '12A'
+  };
+  const AUTOMIX_TARGET_LUFS = -14;
+  const AUTOMIX_PHRASE_BEATS = 16;
+
+  function pearsonCorr(a, b) {
+    const n = Math.min(a.length, b.length);
+    if (n === 0) return 0;
+    let ma = 0;
+    let mb = 0;
+    for (let i = 0; i < n; i++) {
+      ma += a[i];
+      mb += b[i];
+    }
+    ma /= n;
+    mb /= n;
+    let num = 0;
+    let da = 0;
+    let db = 0;
+    for (let i = 0; i < n; i++) {
+      const va = a[i] - ma;
+      const vb = b[i] - mb;
+      num += va * vb;
+      da += va * va;
+      db += vb * vb;
+    }
+    const den = Math.sqrt(da * db);
+    return den > 1e-12 ? num / den : 0;
+  }
+
+  /** Tính độ hợp tông trên vòng Camelot (1.0 trùng tông, 0.9 cùng số hoặc kề ±1, 0.3 khác tông) */
+  function camelotCompat(a, b) {
+    if (!a || !b || typeof a !== 'string' || typeof b !== 'string') return 0.5;
+    const ca = a.trim().toUpperCase();
+    const cb = b.trim().toUpperCase();
+    const na = parseInt(ca, 10);
+    const nb = parseInt(cb, 10);
+    const la = ca.slice(-1);
+    const lb = cb.slice(-1);
+    if (!Number.isFinite(na) || !Number.isFinite(nb) || (la !== 'A' && la !== 'B') || (lb !== 'A' && lb !== 'B')) {
+      return 0.5;
+    }
+    if (ca === cb) return 1.0;
+    if (na === nb) return 0.9; // 8A <-> 8B
+    const diff = Math.min((na - nb + 12) % 12, (nb - na + 12) % 12);
+    if (la === lb && diff === 1) return 0.9; // 8A <-> 9A / 12A <-> 1A
+    return 0.3;
+  }
+
+  /** Tính tỷ lệ khớp BPM tốt nhất (có tính cả trường hợp half-time / double-time) */
+  function computeBestBpmRatio(bpmA, bpmB) {
+    const a = Number(bpmA);
+    const b = Number(bpmB);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) return 1;
+    const candidates = [a / b, a / (b * 2), a / (b * 0.5)];
+    let best = candidates[0];
+    let bestDist = Math.abs(1 - best);
+    for (let i = 1; i < candidates.length; i++) {
+      const d = Math.abs(1 - candidates[i]);
+      if (d < bestDist) {
+        bestDist = d;
+        best = candidates[i];
+      }
+    }
+    return best;
+  }
+
+  /** Điểm hợp nhau giữa 2 bài (60% BPM + 40% Camelot — phần 3 automix-guide.md) */
+  function scoreAutomixPair(anA, anB) {
+    if (!anA || !anB) return 0.5;
+    const ratio = computeBestBpmRatio(anA.bpm, anB.bpm);
+    const bpmDiff = Math.abs(1 - ratio);
+    const bpmScore = Math.max(0, 1 - bpmDiff / 0.08);
+    const keyScore = camelotCompat(anA.camelot, anB.camelot);
+    return 0.6 * bpmScore + 0.4 * keyScore;
+  }
+
+  /** Sắp xếp hàng đợi Automix theo thuật toán tham lam (chọn bài hợp BPM & tông nhất kế tiếp) */
+  function sortTracksForAutomix(tracks, analysisByTrackId, startTrackId = null) {
+    if (!Array.isArray(tracks) || tracks.length <= 2) {
+      return Array.isArray(tracks) ? tracks.slice() : [];
+    }
+    const remaining = tracks.slice();
+    let startIdx = 0;
+    if (startTrackId) {
+      const foundIdx = remaining.findIndex((t) => t && t.id === startTrackId);
+      if (foundIdx >= 0) startIdx = foundIdx;
+    }
+    const ordered = [remaining.splice(startIdx, 1)[0]];
+    while (remaining.length > 0) {
+      const cur = ordered[ordered.length - 1];
+      const curAn = analysisByTrackId && cur ? analysisByTrackId[cur.id] : null;
+      let bestIdx = 0;
+      let bestScore = -1;
+      for (let i = 0; i < remaining.length; i++) {
+        const cand = remaining[i];
+        const candAn = analysisByTrackId && cand ? analysisByTrackId[cand.id] : null;
+        const sc = scoreAutomixPair(curAn, candAn);
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestIdx = i;
+        }
+      }
+      ordered.push(remaining.splice(bestIdx, 1)[0]);
+    }
+    return ordered;
+  }
+
+  /** Tính hệ số bù âm lượng để chuẩn hóa mọi bài về -14 LUFS */
+  function computeLufsTrimGain(lufs, targetLufs = AUTOMIX_TARGET_LUFS) {
+    const val = Number(lufs);
+    if (!Number.isFinite(val)) return 1.0;
+    const dbDiff = clamp(targetLufs - val, -12, 6);
+    return clamp(Math.pow(10, dbDiff / 20), 0.35, 2.0);
+  }
+
+  /** Đoán tông nhạc (Key + Camelot) bằng Krumhansl-Schmuckler + ngân hàng lọc Goertzel 12 bán âm */
+  function detectMusicalKeyFromMono(mono, sr) {
+    const n = mono ? mono.length : 0;
+    if (n < 4096 || sr <= 0) {
+      return { key: 'C major', camelot: '8B', confidence: 0 };
+    }
+    const chroma = new Float64Array(12);
+    const frameLen = 2048;
+    // Quét vùng giữa bài (bỏ 15% đầu và 15% cuối để tránh intro/outro im lặng), tối đa 48 khung cho siêu nhanh
+    const startSample = Math.floor(n * 0.15);
+    const endSample = Math.max(startSample + frameLen, Math.floor(n * 0.85));
+    const span = Math.max(frameLen, endSample - startSample);
+    const numFrames = Math.min(48, Math.max(1, Math.floor(span / frameLen)));
+    const step = Math.max(frameLen, Math.floor(span / numFrames));
+
+    // Precompute hệ số Goertzel cho 4 quãng tám (MIDI 36..83: C2..B5)
+    const freqs = [];
+    for (let midi = 36; midi <= 83; midi++) {
+      const f = 440 * Math.pow(2, (midi - 69) / 12);
+      if (f >= sr * 0.45) continue;
+      const omega = (2 * Math.PI * f) / sr;
+      freqs.push({ pc: midi % 12, coeff: 2 * Math.cos(omega) });
+    }
+
+    // Cửa sổ Hann
+    const win = new Float32Array(frameLen);
+    for (let i = 0; i < frameLen; i++) {
+      win[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (frameLen - 1)));
+    }
+    const buf = new Float32Array(frameLen);
+
+    for (let fIdx = 0; fIdx < numFrames; fIdx++) {
+      const off = startSample + fIdx * step;
+      if (off + frameLen > n) break;
+      let energy = 0;
+      for (let i = 0; i < frameLen; i++) {
+        const s = mono[off + i] * win[i];
+        buf[i] = s;
+        energy += s * s;
+      }
+      if (energy < 1e-4) continue;
+      for (let k = 0; k < freqs.length; k++) {
+        const coeff = freqs[k].coeff;
+        let s1 = 0;
+        let s2 = 0;
+        for (let i = 0; i < frameLen; i++) {
+          const s0 = buf[i] + coeff * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        const power = Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2);
+        chroma[freqs[k].pc] += Math.sqrt(power);
+      }
+    }
+
+    let bestCorr = -2;
+    let bestNote = 'C';
+    let bestMode = 'major';
+    const rot = new Array(12);
+    for (let i = 0; i < 12; i++) {
+      for (let m = 0; m < 2; m++) {
+        const prof = m === 0 ? KRUMHANSL_MAJOR : KRUMHANSL_MINOR;
+        const mode = m === 0 ? 'major' : 'minor';
+        for (let j = 0; j < 12; j++) {
+          rot[(j + i) % 12] = prof[j];
+        }
+        const corr = pearsonCorr(chroma, rot);
+        if (corr > bestCorr) {
+          bestCorr = corr;
+          bestNote = CHROMA_NOTES[i];
+          bestMode = mode;
+        }
+      }
+    }
+
+    const camelot = bestMode === 'major' ? CAMELOT_MAJOR[bestNote] : CAMELOT_MINOR[bestNote];
+    return {
+      key: `${bestNote} ${bestMode}`,
+      camelot: camelot || '8B',
+      confidence: clamp(bestCorr, 0, 1)
+    };
+  }
+
+  /**
+   * Phân tích toàn diện 1 bài nhạc hoàn toàn offline bằng JS (không cần cài Python):
+   * BPM, Beat Grid, Downbeat offset, Phrases (16 beat), Key/Camelot, Integrated LUFS, Intro/Outro trim.
+   */
+  function analyzeTrackAudioBuffer(samples, sampleRate) {
+    const sr = Number(sampleRate) > 0 ? Number(sampleRate) : 44100;
+    if (!samples || !samples.length) {
+      return {
+        duration: 0,
+        bpm: 120,
+        beats: [],
+        downbeat_offset: 0,
+        phrases: [],
+        key: 'C major',
+        camelot: '8B',
+        lufs: AUTOMIX_TARGET_LUFS,
+        introSec: 0,
+        outroSec: 0
+      };
+    }
+
+    const trim = detectAudioTrimPoints(samples, sr);
+    const duration = trim.duration;
+
+    // Giảm mẫu về ~11025 Hz để phân tích cực nhanh (~50-120ms cho bài 4 phút)
+    const dsFactor = Math.max(1, Math.round(sr / 11025));
+    const dsSr = sr / dsFactor;
+    const dsLen = Math.floor(samples.length / dsFactor);
+    const mono = new Float32Array(dsLen);
+    for (let i = 0; i < dsLen; i++) {
+      mono[i] = samples[i * dsFactor];
+    }
+
+    // 1. Ước lượng Integrated Loudness (LUFS có gating kiểu ITU-R BS.1770)
+    const blockLen = Math.max(256, Math.floor(dsSr * 0.4));
+    const blockHop = Math.max(128, Math.floor(dsSr * 0.1));
+    const hpAlpha = Math.exp((-2 * Math.PI * 60) / dsSr);
+    const blockPowers = [];
+    let prevX = 0;
+    let prevY = 0;
+    const kw = new Float32Array(dsLen);
+    for (let i = 0; i < dsLen; i++) {
+      const x = mono[i];
+      const y = hpAlpha * (prevY + x - prevX);
+      prevX = x;
+      prevY = y;
+      kw[i] = y;
+    }
+    for (let off = 0; off + blockLen <= dsLen; off += blockHop) {
+      let sumSq = 0;
+      for (let i = off; i < off + blockLen; i++) {
+        const v = kw[i];
+        sumSq += v * v;
+      }
+      const pwr = sumSq / blockLen;
+      const blkLufs = pwr > 1e-10 ? (-0.691 + 10 * Math.log10(pwr)) : -100;
+      if (blkLufs > -70) blockPowers.push(pwr);
+    }
+    let lufs = AUTOMIX_TARGET_LUFS;
+    if (blockPowers.length > 0) {
+      let avgPwr = 0;
+      for (let i = 0; i < blockPowers.length; i++) avgPwr += blockPowers[i];
+      avgPwr /= blockPowers.length;
+      const relGatePwr = avgPwr * Math.pow(10, -10 / 10); // -10 dB relative gate
+      let gatedSum = 0;
+      let gatedCnt = 0;
+      for (let i = 0; i < blockPowers.length; i++) {
+        if (blockPowers[i] >= relGatePwr) {
+          gatedSum += blockPowers[i];
+          gatedCnt++;
+        }
+      }
+      const finalPwr = gatedCnt > 0 ? gatedSum / gatedCnt : avgPwr;
+      lufs = clamp(-0.691 + 10 * Math.log10(Math.max(1e-10, finalPwr)), -42, -3);
+    }
+
+    // 2. Tính phong bì năng lượng & onset (toàn dải + dải bass < 150Hz)
+    const hop = 256;
+    const nFrames = Math.floor(dsLen / hop);
+    const frameRate = dsSr / hop;
+    const rmsFull = new Float32Array(nFrames);
+    const rmsBass = new Float32Array(nFrames);
+    const onset = new Float32Array(nFrames);
+    const bassOnset = new Float32Array(nFrames);
+    const lpAlpha = 1 - Math.exp((-2 * Math.PI * 150) / dsSr);
+    let lpState = 0;
+    let maxRms = 1e-6;
+
+    for (let f = 0; f < nFrames; f++) {
+      const start = f * hop;
+      const end = Math.min(dsLen, start + hop);
+      let sFull = 0;
+      let sBass = 0;
+      for (let i = start; i < end; i++) {
+        const s = mono[i];
+        lpState += lpAlpha * (s - lpState);
+        sFull += s * s;
+        sBass += lpState * lpState;
+      }
+      const len = Math.max(1, end - start);
+      const rf = Math.sqrt(sFull / len);
+      const rb = Math.sqrt(sBass / len);
+      rmsFull[f] = rf;
+      rmsBass[f] = rb;
+      if (rf > maxRms) maxRms = rf;
+      if (f > 0) {
+        const df = Math.max(0, rf - rmsFull[f - 1]);
+        const db = Math.max(0, rb - rmsBass[f - 1]);
+        onset[f] = df + 0.7 * db;
+        bassOnset[f] = db;
+      }
+    }
+
+    // 3. Tự tương quan (Autocorrelation) tìm BPM trong dải 65..190 BPM + chuẩn hóa về 80..170 BPM
+    const minLag = Math.max(6, Math.floor((60 / 190) * frameRate));
+    const maxLag = Math.min(Math.floor(nFrames / 3), Math.ceil((60 / 65) * frameRate));
+    let bestLag = Math.round((60 / 120) * frameRate);
+    let bestAc = -1;
+
+    if (maxLag > minLag + 2 && nFrames > maxLag * 2) {
+      // Quét tối đa ~2400 khung ở giữa bài (~55 giây) để siêu nhanh và chính xác
+      const acStart = Math.floor(nFrames * 0.12);
+      const acEnd = Math.min(nFrames - maxLag, acStart + 2400);
+      const acVals = new Float64Array(maxLag + 1);
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let sum = 0;
+        for (let i = acStart; i < acEnd; i++) {
+          sum += onset[i] * onset[i + lag];
+        }
+        // Ưu tiên nhẹ quanh dải nhạc phổ biến 95..145 BPM để tránh lỗi nửa/gấp đôi nhịp
+        const candBpm = (60 * frameRate) / lag;
+        const prior = 1 + 0.18 * Math.exp(-Math.pow((candBpm - 122) / 34, 2));
+        const score = sum * prior;
+        acVals[lag] = score;
+        if (score > bestAc) {
+          bestAc = score;
+          bestLag = lag;
+        }
+      }
+      // Nội suy parabol đỉnh lag để tăng độ chính xác BPM lẻ (ví dụ 127.8 BPM)
+      if (bestLag > minLag && bestLag < maxLag) {
+        const y0 = acVals[bestLag - 1];
+        const y1 = acVals[bestLag];
+        const y2 = acVals[bestLag + 1];
+        const denom = y0 - 2 * y1 + y2;
+        if (Math.abs(denom) > 1e-9) {
+          const delta = clamp(0.5 * (y0 - y2) / denom, -0.5, 0.5);
+          bestLag += delta;
+        }
+      }
+    }
+
+    let bpm = bestLag > 0 ? (60 * frameRate) / bestLag : 120;
+    if (!Number.isFinite(bpm) || bpm <= 0) bpm = 120;
+    while (bpm < 80) bpm *= 2;
+    while (bpm > 170) bpm /= 2;
+    bpm = Math.round(bpm * 10) / 10;
+
+    // 4. Dựng Beat Grid khóa pha theo BPM đã tìm
+    const periodFrames = (60 / bpm) * frameRate;
+    const phaseSteps = 24;
+    let bestPhase = 0;
+    let bestPhaseScore = -1;
+    for (let p = 0; p < phaseSteps; p++) {
+      const phi = (p / phaseSteps) * periodFrames;
+      let sc = 0;
+      for (let pos = phi; pos < nFrames; pos += periodFrames) {
+        const idx = Math.round(pos);
+        if (idx >= 0 && idx < nFrames) sc += onset[idx];
+      }
+      if (sc > bestPhaseScore) {
+        bestPhaseScore = sc;
+        bestPhase = phi;
+      }
+    }
+
+    const beats = [];
+    const beatFrames = [];
+    const beatEnergy = [];
+    for (let pos = bestPhase; pos < nFrames - 1; pos += periodFrames) {
+      const baseIdx = Math.round(pos);
+      // Chỉnh nhẹ ±2 khung về đỉnh onset gần nhất để khớp phách thật
+      let snapIdx = baseIdx;
+      let snapVal = onset[baseIdx] || 0;
+      for (let d = -2; d <= 2; d++) {
+        const k = baseIdx + d;
+        if (k >= 0 && k < nFrames && onset[k] > snapVal) {
+          snapVal = onset[k];
+          snapIdx = k;
+        }
+      }
+      const tSec = snapIdx / frameRate;
+      if (tSec >= 0 && tSec <= duration) {
+        beats.push(Math.round(tSec * 1000) / 1000);
+        beatFrames.push(snapIdx);
+        beatEnergy.push(rmsFull[snapIdx] / maxRms);
+      }
+    }
+
+    // 5. Đoán Downbeat offset (0..3): vị trí nào trong ô nhịp 4 phách có tiếng kick/bass mạnh nhất
+    let downbeatOffset = 0;
+    let bestDownScore = -1;
+    if (beatFrames.length >= 8) {
+      for (let k = 0; k < 4; k++) {
+        let sum = 0;
+        let cnt = 0;
+        for (let b = k; b < beatFrames.length; b += 4) {
+          const fi = beatFrames[b];
+          sum += bassOnset[fi] + 0.35 * rmsBass[fi];
+          cnt++;
+        }
+        const mean = cnt > 0 ? sum / cnt : 0;
+        if (mean > bestDownScore) {
+          bestDownScore = mean;
+          downbeatOffset = k;
+        }
+      }
+    }
+
+    // 6. Tách câu nhạc (Phrases): mỗi 16 beat (4 ô nhịp) tính từ downbeat
+    const phrases = [];
+    for (let b = downbeatOffset; b < beats.length; b += AUTOMIX_PHRASE_BEATS) {
+      let sumE = 0;
+      let cntE = 0;
+      const endB = Math.min(beats.length, b + AUTOMIX_PHRASE_BEATS);
+      for (let j = b; j < endB; j++) {
+        sumE += beatEnergy[j];
+        cntE++;
+      }
+      phrases.push({
+        time: beats[b],
+        beat_index: b,
+        energy_after: cntE > 0 ? Math.round((sumE / cntE) * 1000) / 1000 : 0
+      });
+    }
+
+    // 7. Đoán tông nhạc (Key + Camelot)
+    const keyInfo = detectMusicalKeyFromMono(mono, dsSr);
+
+    return {
+      duration: Math.round(duration * 1000) / 1000,
+      bpm,
+      beats,
+      downbeat_offset: downbeatOffset,
+      phrases,
+      key: keyInfo.key,
+      camelot: keyInfo.camelot,
+      lufs: Math.round(lufs * 10) / 10,
+      introSec: Math.round(trim.introSec * 1000) / 1000,
+      outroSec: Math.round(trim.outroSec * 1000) / 1000
+    };
+  }
+
+  /**
+   * Lên kế hoạch chuyển bài thông minh chuẩn automix-guide.md:
+   * - Chọn đầu câu nhạc (phrase) năng lượng thấp nhất ở 40% cuối bài A
+   * - Độ dài transition theo số beat (8 / 16 / 32 beat tùy beatmatch & độ hợp tông Camelot)
+   * - Tự tính rateB để khớp BPM (beatmatch) khi lệch trong ngưỡng cho phép
+   * - Tính vị trí mixInPos ở đầu câu nhạc đầu tiên của bài B + bù âm lượng LUFS
+   */
+  function planAutomixTransition(anA, anB, deckAState, opts) {
+    const options = opts && typeof opts === 'object' ? opts : {};
+    const deckA = deckAState && typeof deckAState === 'object' ? deckAState : {};
+    const curPos = Math.max(0, Number(deckA.currentPosSec) || 0);
+    const rateA = Number(deckA.rate) > 0 ? Number(deckA.rate) : 1.0;
+    const durA = Math.max(0, Number(deckA.duration) || (anA && Number(anA.duration)) || 0);
+    const immediate = Boolean(options.immediate);
+    const fallbackSec = clamp(options.fallbackDurSec ?? 6.0, 1.5, 14);
+    const maxTempoDelta = options.keyLock === false ? 0.04 : 0.06;
+
+    const bpmA = anA && Number(anA.bpm) > 0 ? Number(anA.bpm) * rateA : 0;
+    const bpmB = anB && Number(anB.bpm) > 0 ? Number(anB.bpm) : 0;
+
+    let rateB = 1.0;
+    let beatmatch = false;
+    if (bpmA > 0 && bpmB > 0) {
+      const ratio = computeBestBpmRatio(bpmA, bpmB);
+      if (Math.abs(1 - ratio) <= maxTempoDelta) {
+        rateB = Math.round(ratio * 10000) / 10000;
+        beatmatch = true;
+      }
+    }
+
+    const camelotA = (anA && anA.camelot) || '';
+    const camelotB = (anB && anB.camelot) || '';
+    const keyCompat = camelotCompat(camelotA, camelotB);
+    const keyOk = keyCompat >= 0.9;
+
+    // Số beat chuyển bài theo automix-guide.md: !beatmatch -> 8, hợp tông -> 32, khác tông -> 16
+    const beatsLen = immediate
+      ? (beatmatch ? (keyOk ? 16 : 8) : 8)
+      : (!beatmatch ? 8 : (keyOk ? 32 : 16));
+
+    const beatsA = anA && Array.isArray(anA.beats) ? anA.beats : [];
+    const phrasesA = anA && Array.isArray(anA.phrases) ? anA.phrases : [];
+    const phrasesB = anB && Array.isArray(anB.phrases) ? anB.phrases : [];
+
+    // Bài B vào ở đầu câu nhạc đầu tiên có năng lượng (tránh khoảng lặng đầu)
+    let mixInPos = 0;
+    if (phrasesB.length > 0) {
+      const firstActive = phrasesB.find((p) => p && p.time <= 16 && (p.energy_after || 0) >= 0.06) || phrasesB[0];
+      mixInPos = clamp(firstActive.time || 0, 0, Math.min(16, (anB.duration || 30) * 0.2));
+    } else if (anB && Number(anB.introSec) > 0) {
+      mixInPos = clamp(anB.introSec, 0, 8);
+    }
+
+    const trimGainB = computeLufsTrimGain(anB && anB.lufs, AUTOMIX_TARGET_LUFS);
+    const beatSecA = bpmA > 0 ? (60 / bpmA) : 0.5;
+    let durSec = clamp(beatsLen * beatSecA, 3.0, 18.0);
+    if (!bpmA || !beatsA.length) {
+      durSec = fallbackSec;
+    }
+
+    // Chế độ bấm trộn ngay (Mix A↔B / Trộn bài kế) hoặc bài ngắn không đủ câu nhạc
+    if (immediate || beatsA.length < beatsLen + 2 || durA < 25) {
+      const useDur = immediate ? clamp(options.userMixSec ?? durSec, 2.0, 14.0) : Math.min(fallbackSec, Math.max(2.0, durA * 0.35));
+      const outTimeSec = immediate ? curPos : Math.max(curPos, (anA && anA.outroSec ? anA.outroSec : durA) - useDur);
+      return {
+        outTimeSec,
+        midTimeSec: outTimeSec + useDur * 0.5,
+        endTimeSec: outTimeSec + useDur,
+        durSec: useDur,
+        mixInPos,
+        rateB,
+        beatmatch,
+        L: beatsLen,
+        keyCompat,
+        keyOk,
+        trimGainB,
+        bpmA: Math.round(bpmA * 10) / 10,
+        bpmB: Math.round(bpmB * 10) / 10,
+        camelotA,
+        camelotB,
+        phraseAligned: false
+      };
+    }
+
+    // Chọn đầu câu nhạc trong 40% cuối bài có năng lượng thấp nhất (outro)
+    const outroCap = (anA && Number(anA.outroSec) > durA * 0.5) ? anA.outroSec : durA;
+    const minOutTime = Math.max(durA * 0.6, curPos + 0.5);
+    const cands = phrasesA.filter(
+      (p) => p && p.time >= minOutTime && p.beat_index + beatsLen < beatsA.length && beatsA[p.beat_index + beatsLen] <= outroCap + 1.0
+    );
+
+    let chosen = null;
+    if (cands.length > 0) {
+      chosen = cands.reduce((m, p) => (p.energy_after < m.energy_after ? p : m));
+    } else {
+      // Fallback: tìm beat cuối cùng đủ chứa L beat trước khi hết nhạc thật
+      let idx = beatsA.length - beatsLen - 1;
+      while (idx > 0 && beatsA[idx + beatsLen] > outroCap + 0.5) idx--;
+      idx = Math.max(0, idx);
+      if (beatsA[idx] > curPos + 0.5) {
+        chosen = { time: beatsA[idx], beat_index: idx };
+      }
+    }
+
+    if (!chosen) {
+      // Bảo vệ trường hợp T0 đã trôi qua (Phần 5 automix-guide.md): chuyển mượt ngay khi gần cuối bài
+      const shortDur = Math.min(fallbackSec, Math.max(2.0, outroCap - curPos));
+      const outTimeSec = Math.max(curPos, outroCap - shortDur);
+      return {
+        outTimeSec,
+        midTimeSec: outTimeSec + shortDur * 0.5,
+        endTimeSec: outTimeSec + shortDur,
+        durSec: shortDur,
+        mixInPos,
+        rateB,
+        beatmatch,
+        L: beatsLen,
+        keyCompat,
+        keyOk,
+        trimGainB,
+        bpmA: Math.round(bpmA * 10) / 10,
+        bpmB: Math.round(bpmB * 10) / 10,
+        camelotA,
+        camelotB,
+        phraseAligned: false
+      };
+    }
+
+    const outTimeSec = chosen.time;
+    const midBeatIdx = Math.min(beatsA.length - 1, chosen.beat_index + Math.floor(beatsLen / 2));
+    const endBeatIdx = Math.min(beatsA.length - 1, chosen.beat_index + beatsLen);
+    const midTimeSec = beatsA[midBeatIdx];
+    const endTimeSec = beatsA[endBeatIdx];
+    const realDur = clamp((endTimeSec - outTimeSec) / rateA, 2.5, 20.0);
+
+    return {
+      outTimeSec,
+      midTimeSec,
+      endTimeSec,
+      durSec: realDur,
+      mixInPos,
+      rateB,
+      beatmatch,
+      L: beatsLen,
+      keyCompat,
+      keyOk,
+      trimGainB,
+      bpmA: Math.round(bpmA * 10) / 10,
+      bpmB: Math.round(bpmB * 10) / 10,
+      camelotA,
+      camelotB,
+      phraseAligned: true
     };
   }
 
@@ -1167,6 +1921,7 @@
         dmxConfig: createDefaultDmxConfig(raw.dmxConfig),
         oscConfig: createDefaultOscConfig(raw.oscConfig),
         playlists: normalizePlaylists(raw.playlists),
+        automixQueue: Array.isArray(raw.automixQueue) ? raw.automixQueue.map((t) => normalizeTrack(t)) : [],
         trackListConfig: createDefaultTrackListConfig(raw.trackListConfig)
       }
     };
@@ -2242,6 +2997,15 @@
     createDefaultOscConfig,
     normalizePlannedTime,
     createDefaultTrackListConfig,
+    computeSpotifyCrossfadeCurves,
+    detectAudioTrimPoints,
+    camelotCompat,
+    scoreAutomixPair,
+    sortTracksForAutomix,
+    computeLufsTrimGain,
+    analyzeTrackAudioBuffer,
+    planAutomixTransition,
+    VALID_AUTOMIX_STYLES,
     normalizeTrack,
     createDefaultPlaylist,
     normalizePlaylists,
