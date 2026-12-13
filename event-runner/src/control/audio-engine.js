@@ -926,6 +926,20 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     }
 
     /** Tắt dần một deck rồi giải phóng */
+    _buildEqualPowerCurve(fromVal, toVal, isFadeIn, steps = 64) {
+      const curve = new Float32Array(steps);
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const shaped = isFadeIn
+          ? Math.sin(t * Math.PI * 0.5)
+          : Math.cos(t * Math.PI * 0.5);
+        curve[i] = isFadeIn
+          ? fromVal + (toVal - fromVal) * shaped
+          : toVal + (fromVal - toVal) * shaped;
+      }
+      return curve;
+    }
+
     _fadeOutDeck(deck, fadeSec) {
       if (!deck || !this.ctx) return;
       const wasTrackList = deck.origin === 'tracklist';
@@ -940,10 +954,18 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const dur = Math.max(0.02, Number(fadeSec) || 0.02);
       const now = this.ctx.currentTime;
       const g = deck.gain.gain;
-      const currentVal = g.value;
+      const currentVal = Math.max(0, g.value);
       g.cancelScheduledValues(now);
       g.setValueAtTime(currentVal, now);
-      g.linearRampToValueAtTime(0, now + dur);
+      if (dur >= 0.15 && typeof g.setValueCurveAtTime === 'function') {
+        try {
+          g.setValueCurveAtTime(this._buildEqualPowerCurve(currentVal, 0, false, 64), now, dur);
+        } catch (_) {
+          g.linearRampToValueAtTime(0, now + dur);
+        }
+      } else {
+        g.linearRampToValueAtTime(0, now + dur);
+      }
 
       if (wasTrackList) {
         this._notifyTrackListChange('fadeout', { trackId: oldTrackId, fadeSec: dur });
@@ -1216,8 +1238,16 @@ registerProcessor('bass-onset', BassOnsetProcessor);
 
       const oldDeck = this.activeDeck;
       const hadActivePlayingDeck = Boolean(oldDeck && oldDeck.audio && !oldDeck.audio.paused);
+      const bgDecksToFade = fadeCurrentOnPlay ? Array.from(this.backgroundDecks) : [];
+      let deferOldFade = false;
+
       if (oldDeck) {
-        if (fadeCurrentOnPlay) {
+        if (fadeCurrentOnPlay && hadActivePlayingDeck && crossfadeSec > 0.15) {
+          // Giữ bài cũ chạy mượt cho tới đúng khoảnh khắc bài mới xuất tiếng để 2 bài chồng mượt kiểu Spotify
+          deferOldFade = true;
+          this.activeDeck = null;
+          this.fadingDecks.add(oldDeck);
+        } else if (fadeCurrentOnPlay) {
           this._fadeOutDeck(oldDeck, crossfadeSec);
         } else if (oldDeck.origin === 'tracklist' && oldDeck.trackId === track.id) {
           this._fadeOutDeck(oldDeck, 0.03);
@@ -1226,8 +1256,8 @@ registerProcessor('bass-onset', BassOnsetProcessor);
           this.activeDeck = null;
         }
       }
-      if (fadeCurrentOnPlay) {
-        for (const bg of Array.from(this.backgroundDecks)) {
+      if (fadeCurrentOnPlay && !deferOldFade) {
+        for (const bg of bgDecksToFade) {
           this._fadeOutDeck(bg, crossfadeSec);
         }
       }
@@ -1260,13 +1290,35 @@ registerProcessor('bass-onset', BassOnsetProcessor);
 
       let fadeInTriggered = false;
       const triggerFadeInNow = () => {
-        if (fadeInTriggered || effectiveFadeIn <= 0.02 || !this.ctx || deck.endedHandled) return;
+        if (fadeInTriggered || !this.ctx || deck.endedHandled) return;
         fadeInTriggered = true;
+        if (deferOldFade && oldDeck) {
+          this._fadeOutDeck(oldDeck, crossfadeSec);
+          for (const bg of bgDecksToFade) {
+            this._fadeOutDeck(bg, crossfadeSec);
+          }
+        }
+        if (effectiveFadeIn <= 0.02) return;
         const t = this.ctx.currentTime;
         gain.gain.cancelScheduledValues(t);
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+        if (effectiveFadeIn >= 0.15 && typeof gain.gain.setValueCurveAtTime === 'function') {
+          try {
+            gain.gain.setValueCurveAtTime(this._buildEqualPowerCurve(0, targetVol, true, 64), t, effectiveFadeIn);
+          } catch (_) {
+            gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+          }
+        } else {
+          gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
+        }
       };
+
+      // Dự phòng nếu file giải mã chậm hơn 350ms thì vẫn bắt đầu fade-out bài cũ tránh treo
+      if (deferOldFade) {
+        setTimeout(() => {
+          if (!fadeInTriggered) triggerFadeInNow();
+        }, 350);
+      }
 
       const deck = {
         origin: 'tracklist',

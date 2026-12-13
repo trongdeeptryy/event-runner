@@ -982,7 +982,7 @@
   function createDefaultTrackListConfig(overrides) {
     const src = overrides && typeof overrides === 'object' ? overrides : {};
     return {
-      crossfadeSec: clamp(src.crossfadeSec ?? 1.5, 0, 5),
+      crossfadeSec: clamp(src.crossfadeSec ?? 1.5, 0, 12),
       fadeInSec: clamp(src.fadeInSec ?? 0.5, 0, 5),
       fadeCurrentOnPlay: src.fadeCurrentOnPlay !== undefined ? Boolean(src.fadeCurrentOnPlay) : true,
       fadeTrackOnCueAudio: src.fadeTrackOnCueAudio !== undefined ? Boolean(src.fadeTrackOnCueAudio) : true,
