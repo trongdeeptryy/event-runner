@@ -327,7 +327,7 @@
       if (crossfadeInput) {
         crossfadeInput.addEventListener('input', (e) => {
           const cfg = this.getConfig();
-          cfg.crossfadeSec = this.logic.clamp(Number(e.target.value), 0, 5);
+          cfg.crossfadeSec = this.logic.clamp(Number(e.target.value), 0, 12);
           const vEl = this.$('tl-crossfade-v');
           if (vEl) vEl.textContent = `${cfg.crossfadeSec.toFixed(1)}s`;
           this.scheduleAutosave();

@@ -344,8 +344,8 @@
     const ch = canvas.clientHeight || window.innerHeight || 1080;
     if (cw <= 0 || ch <= 0) return null;
     const rawDpr = window.devicePixelRatio || 1;
-    let targetW = Math.round(cw * Math.min(rawDpr, 1.5));
-    let targetH = Math.round(ch * Math.min(rawDpr, 1.5));
+    let targetW = Math.round(cw * Math.min(rawDpr, 2));
+    let targetH = Math.round(ch * Math.min(rawDpr, 2));
     if (maxW && targetW > maxW) {
       const ratio = maxW / targetW;
       targetW = maxW;
@@ -568,13 +568,13 @@
       return;
     }
 
-    const size = syncCanvasSize(fxGlitchCanvas, fxCtx, 1280);
+    const size = syncCanvasSize(fxGlitchCanvas, fxCtx, 1920);
     if (!size) return;
     const w = size.w;
     const h = size.h;
 
-    const workW = Math.min(960, Math.max(320, Math.round(size.pxW * 0.75)));
-    const workH = Math.min(540, Math.max(180, Math.round(size.pxH * 0.75)));
+    const workW = Math.min(1920, Math.max(640, size.pxW));
+    const workH = Math.min(1080, Math.max(360, size.pxH));
 
     const scratchHolder = ensureOffscreen(
       fxScratchCanvas ? { canvas: fxScratchCanvas, ctx: fxScratchCtx } : null,
@@ -865,9 +865,15 @@
     }
 
     const idleScale = smoothBaseScale * (1 + idleGimbal.breath);
-    idleEl.style.transform =
-      `translate3d(${idleGimbal.x.toFixed(2)}px, ${idleGimbal.y.toFixed(2)}px, 0) ` +
-      `rotate(${idleGimbal.rot.toFixed(3)}deg) scale(${idleScale.toFixed(4)})`;
+    const isIdleResting =
+      Math.abs(idleGimbal.x) < 0.04 &&
+      Math.abs(idleGimbal.y) < 0.04 &&
+      Math.abs(idleGimbal.rot) < 0.008 &&
+      Math.abs(idleScale - 1) < 0.0005;
+    idleEl.style.transform = isIdleResting
+      ? 'none'
+      : `translate3d(${idleGimbal.x.toFixed(2)}px, ${idleGimbal.y.toFixed(2)}px, 0) ` +
+        `rotate(${idleGimbal.rot.toFixed(3)}deg) scale(${idleScale.toFixed(4)})`;
 
     // 3. Lớp #stage (Spring-Damper Beat FX + Bộ lọc Master FX & Invert)
     const subSteps = Math.max(1, Math.min(8, Math.ceil(dtSec / 0.004)));
@@ -895,7 +901,7 @@
       Math.abs(beatPhys.hue) < 0.2;
 
     if (isResting) {
-      stageEl.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg) scale(1)';
+      stageEl.style.transform = 'none';
     } else {
       let drawX = beatPhys.x;
       let drawY = beatPhys.y;

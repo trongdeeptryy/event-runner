@@ -1291,6 +1291,20 @@ registerProcessor('bass-onset', BassOnsetProcessor);
     }
 
     /** Tắt dần một deck rồi giải phóng */
+    _buildEqualPowerCurve(fromVal, toVal, isFadeIn, steps = 64) {
+      const curve = new Float32Array(steps);
+      for (let i = 0; i < steps; i++) {
+        const t = i / (steps - 1);
+        const shaped = isFadeIn
+          ? Math.sin(t * Math.PI * 0.5)
+          : Math.cos(t * Math.PI * 0.5);
+        curve[i] = isFadeIn
+          ? fromVal + (toVal - fromVal) * shaped
+          : toVal + (fromVal - toVal) * shaped;
+      }
+      return curve;
+    }
+
     _fadeOutDeck(deck, fadeSec) {
       if (!deck || !this.ctx) return;
       const wasTrackList = deck.origin === 'tracklist';
@@ -1305,10 +1319,18 @@ registerProcessor('bass-onset', BassOnsetProcessor);
       const dur = Math.max(0.02, Number(fadeSec) || 0.02);
       const now = this.ctx.currentTime;
       const g = deck.gain.gain;
-      const currentVal = g.value;
+      const currentVal = Math.max(0, g.value);
       g.cancelScheduledValues(now);
       g.setValueAtTime(currentVal, now);
-      g.linearRampToValueAtTime(0, now + dur);
+      if (dur >= 0.15 && typeof g.setValueCurveAtTime === 'function') {
+        try {
+          g.setValueCurveAtTime(this._buildEqualPowerCurve(currentVal, 0, false, 64), now, dur);
+        } catch (_) {
+          g.linearRampToValueAtTime(0, now + dur);
+        }
+      } else {
+        g.linearRampToValueAtTime(0, now + dur);
+      }
 
       if (wasTrackList) {
         this._notifyTrackListChange('fadeout', { trackId: oldTrackId, fadeSec: dur });
@@ -1732,6 +1754,13 @@ registerProcessor('bass-onset', BassOnsetProcessor);
         }
         gain.gain.linearRampToValueAtTime(targetVol, t + effectiveFadeIn);
       };
+
+      // Dự phòng nếu file giải mã chậm hơn 400ms thì vẫn bắt đầu trộn bài cũ tránh treo
+      if (useSpotifyMix) {
+        setTimeout(() => {
+          if (!fadeInTriggered && !deck.endedHandled) triggerFadeInNow();
+        }, 400);
+      }
 
       this.activeDeck = deck;
       try {

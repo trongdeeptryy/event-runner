@@ -362,6 +362,7 @@ function openLedWindow(preferredDisplayId) {
   }
 
   ledWindow.setMenuBarVisibility(false);
+  ledWindow.webContents.setZoomFactor(1);
   ledWindow.loadFile(path.join(__dirname, 'output.html'));
 
   ledWindow.once('ready-to-show', () => {

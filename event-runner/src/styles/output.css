@@ -22,7 +22,6 @@ html, body {
   overflow: hidden;
   background: #000000;
   transform-origin: center center;
-  will-change: transform, clip-path;
 }
 
 #idle {
@@ -32,7 +31,6 @@ html, body {
   height: 100%;
   background: #000000;
   transform-origin: center center;
-  will-change: transform;
 }
 
 #stage {
@@ -41,7 +39,6 @@ html, body {
   height: 100%;
   background: #000000;
   transform-origin: center center;
-  will-change: transform, filter;
 }
 
 #layer-container {
@@ -51,7 +48,6 @@ html, body {
   overflow: hidden;
   background: #000000;
   transform-origin: center center;
-  will-change: opacity, transform;
 }
 
 .vj-layer {
@@ -63,7 +59,6 @@ html, body {
   pointer-events: none;
   background: transparent;
   transform-origin: center center;
-  will-change: opacity, transform;
 }
 
 #vj-layer-2 {
@@ -81,7 +76,6 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: transparent;
-  will-change: opacity, transform, clip-path, filter;
 }
 
 .media-layer img,

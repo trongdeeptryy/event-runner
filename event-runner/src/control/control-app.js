@@ -1604,6 +1604,22 @@
       });
     }
 
+    const topLedDrawerBtn = $('btn-toggle-led-drawer');
+    if (topLedDrawerBtn) {
+      topLedDrawerBtn.addEventListener('click', () => {
+        const drawer = $('fs-drawer');
+        const ledPane = $('perf-pane-led');
+        const isOpenOnLed = drawer && !drawer.classList.contains('is-collapsed') && ledPane && ledPane.classList.contains('active');
+        if (isOpenOnLed) {
+          setDrawerCollapsed(true);
+          topLedDrawerBtn.classList.remove('active');
+        } else {
+          activateDrawerTab('perf-pane-led', true);
+          topLedDrawerBtn.classList.add('active');
+        }
+      });
+    }
+
     document.querySelectorAll('.fs-col-resizer').forEach((resizer) => {
       resizer.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
