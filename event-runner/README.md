@@ -28,7 +28,18 @@
 
 ---
 
-## 2. Yêu cầu hệ thống & Chạy từ mã nguồn
+## 2. Tải & Cài đặt (Bản Setup vs Bản Portable)
+
+Bạn có thể tải sẵn 2 phiên bản đóng gói `.exe` cho Windows (64-bit) tại mục **[GitHub Releases](https://github.com/trongdeeptryy/event-runner/releases)**:
+
+| Phiên bản | Tên file | Đặc điểm & Khi nào nên dùng |
+|---|---|---|
+| **Bản Setup (Khuyên dùng)** | `CSG-EventRunner-Setup-3.0.0.exe` | Cài đặt 1 lần vào máy (có shortcut Desktop & Start Menu). **Mở app tức thì (< 1 giây)** vì không phải giải nén lại mỗi lần chạy. |
+| **Bản Portable** | `CSG-EventRunner-Portable-3.0.0.exe` | 1 file `.exe` duy nhất chạy trực tiếp không cần cài đặt — tiện chép vào **USB** mang đi chạy show trên máy lạ. *(Lưu ý: mỗi lần mở sẽ mất thêm vài giây tự giải nén vào thư mục tạm `%TEMP%`.)* |
+
+---
+
+## 3. Yêu cầu hệ thống & Chạy từ mã nguồn
 
 - **Hệ điều hành:** Windows 10 / Windows 11 (64-bit).
 - **Node.js:** >= 20 LTS (không dùng thêm dependency ngoài cho v3.0 Pro).
@@ -41,11 +52,18 @@ npm start
 > **Lưu ý:** Nếu chạy từ terminal tích hợp của VS Code / IDE Electron, hãy xóa biến môi trường `ELECTRON_RUN_AS_NODE` trước khi chạy:
 > `Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue`
 
-### Đóng gói thành file `.exe` portable
+### Đóng gói thành file `.exe` (Setup & Portable)
 ```powershell
-npm run build
+npm run build           # Đóng gói cả 2 bản: Setup + Portable
+npm run build:setup     # Chỉ đóng gói bản cài đặt nhanh (NSIS Setup)
+npm run build:portable  # Chỉ đóng gói bản Portable
 ```
-File thực thi độc lập sẽ được tạo tại: `dist/EventRunner-Portable-3.0.0.exe`.
+Các file đầu ra sẽ được tạo trong thư mục `dist/`:
+- `dist/CSG-EventRunner-Setup-3.0.0.exe` (Bản cài đặt mở nhanh)
+- `dist/CSG-EventRunner-Portable-3.0.0.exe` (Bản chạy ngay không cần cài)
+- `dist/win-unpacked/CSG event-runner.exe` (Thư mục giải nén sẵn)
+
+> **Phát hành tự động qua GitHub Actions:** Mỗi khi đẩy tag mới dạng `v*` (ví dụ `git tag v3.0.1 && git push origin v3.0.1`), workflow `.github/workflows/release.yml` sẽ tự kiểm thử, build cả 2 bản `.exe` và đăng lên **GitHub Releases**.
 
 ### Kiểm tra cú pháp, Unit Test & Smoke Test
 ```powershell
@@ -55,7 +73,7 @@ npm test        # Chạy unit tests logic & Art-Net/sACN/OSC protocol
 
 ---
 
-## 3. Bảng phím tắt v3.0 PRO
+## 4. Bảng phím tắt v3.0 PRO
 
 | Phím | Chức năng |
 |---|---|
