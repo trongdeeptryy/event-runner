@@ -673,8 +673,12 @@ function createControlWindow() {
     if (!IS_SMOKE) {
       controlWindow.show();
     }
-    // Tự mở màn LED khi khởi động (màn phụ nếu có, hoặc cửa sổ thử 960x540 nếu chỉ có 1 màn)
-    openLedWindow('auto');
+    // Mở màn LED sau 80ms để cửa sổ điều khiển chính vẽ xong khung đầu tiên không bị nghẽn CPU/GPU
+    setTimeout(() => {
+      if (controlWindow && !controlWindow.isDestroyed()) {
+        openLedWindow('auto');
+      }
+    }, 80);
   });
 
   // Xác nhận trước khi đóng bảng điều khiển (Mục 4 & 8)

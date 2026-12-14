@@ -299,7 +299,7 @@ b {
 .app-intro-backdrop {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 46%, rgba(18, 21, 32, 0.96) 0%, rgba(10, 12, 18, 0.99) 100%);
+  background: radial-gradient(circle at 50% 46%, rgba(26, 22, 8, 0.98) 0%, #050506 62%, #000000 100%);
   opacity: 1;
   transform: translate3d(0, 0, 0);
   will-change: opacity;
@@ -319,17 +319,18 @@ b {
 }
 
 .app-intro-splash.is-playing .app-intro-backdrop {
-  animation: csgIntroBackdrop 3.75s linear forwards;
+  animation: csgIntroBackdrop 1.05s linear forwards;
 }
 
 .app-intro-splash.is-playing .app-intro-logo-wrap {
-  animation: csgIntroLogo 3.75s linear forwards;
+  animation: csgIntroLogo 1.05s linear forwards;
 }
 
 .app-intro-logo {
-  width: min(340px, 52vw);
+  width: min(380px, 56vw);
   height: auto;
   display: block;
+  filter: drop-shadow(0 8px 28px rgba(250, 204, 21, 0.16));
 }
 
 .app-intro-title {

@@ -5323,21 +5323,16 @@
     }
     const startAnim = () => {
       if (done) return;
-      // Đợi 2 khung hình GPU sau khi cửa sổ mở ổn định rồi mới chạy animation để không bị khựng đầu
       requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (done) return;
-          el.classList.add('is-playing');
-          // Cho phép bấm xuyên qua ngay khi nền bắt đầu giảm opacity (~2.85s)
-          setTimeout(() => {
-            if (!done) el.classList.add('is-passthrough');
-          }, 2850);
-          // Dọn dẹp chắc chắn sau khi hiệu ứng 3.75s kết thúc
-          setTimeout(finish, 4000);
-        });
+        if (done) return;
+        el.classList.add('is-playing');
+        setTimeout(() => {
+          if (!done) el.classList.add('is-passthrough');
+        }, 650);
+        setTimeout(finish, 1100);
       });
     };
-    setTimeout(startAnim, 180);
+    startAnim();
     el.addEventListener('click', finish, { once: true });
   }
 
@@ -5788,7 +5783,11 @@
       window.api.onOscMessage(handleOscCommand);
     }
 
-    state.settings = await window.api.getSettings();
+    const [loadedSettings, autosave] = await Promise.all([
+      window.api.getSettings(),
+      window.api.loadAutosave()
+    ]);
+    state.settings = loadedSettings;
     $('chk-auto-open-led').checked = state.settings.autoOpenLed !== false;
     const savedMaster = logic.clamp(state.settings.masterVol ?? 100, 0, 100);
     $('master-vol').value = savedMaster;
@@ -5811,7 +5810,6 @@
       });
     }
 
-    const autosave = await window.api.loadAutosave();
     if (autosave && autosave.exists && autosave.project) {
       state.project = autosave.project;
       ensureProjectV3Shape();
@@ -5826,23 +5824,31 @@
     try { trackListUi.bindEvents(); } catch (err) { console.error('[trackListUi]', err); }
 
     refreshAllUi();
-    await verifyAllMediaFiles();
 
-    const [displays, ledStatus, stageStatus] = await Promise.all([
+    $('clock-display').textContent = new Date().toTimeString().slice(0, 8);
+    setInterval(() => {
+      $('clock-display').textContent = new Date().toTimeString().slice(0, 8);
+    }, 500);
+    setInterval(verifyAllMediaFiles, 10000);
+    requestAnimationFrame(animationLoop);
+
+    // Chạy nền các tác vụ I/O và dò thiết bị để không làm chậm lúc mở giao diện
+    Promise.all([
       window.api.listDisplays(),
       window.api.getLedStatus(),
       window.api.getStageStatus()
-    ]);
-    renderLedAndDisplayUi(ledStatus, displays);
-    syncLivePreviewVideoAudio();
-    renderStageDisplayUi(stageStatus, displays);
+    ]).then(([displays, ledStatus, stageStatus]) => {
+      renderLedAndDisplayUi(ledStatus, displays);
+      syncLivePreviewVideoAudio();
+      renderStageDisplayUi(stageStatus, displays);
+    }).catch(() => {});
 
-    const bootTasks = [
+    verifyAllMediaFiles().catch(() => {});
+    Promise.all([
       refreshAudioDevices(),
       refreshInputDevices(),
       refreshCameraDevices()
-    ];
-    await Promise.all(bootTasks);
+    ]).catch(() => {});
 
     if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
       navigator.mediaDevices.addEventListener('devicechange', () => {
@@ -5852,16 +5858,7 @@
       });
     }
     inputMapper.initMidi();
-
-    await applyLoadedProjectServices();
-
-    $('clock-display').textContent = new Date().toTimeString().slice(0, 8);
-    setInterval(() => {
-      $('clock-display').textContent = new Date().toTimeString().slice(0, 8);
-    }, 500);
-    setInterval(verifyAllMediaFiles, 10000);
-
-    requestAnimationFrame(animationLoop);
+    applyLoadedProjectServices().catch(() => {});
   }
 
   window.addEventListener('DOMContentLoaded', bootstrap);

@@ -9,7 +9,9 @@
     "start": "electron .",
     "test": "node --test tests/logic.test.js tests/protocols.test.js",
     "check": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):e.name.endsWith('.js')?[path.join(d,e.name)]:[]);const files=['main.js','preload.js',...walk('src'),...walk('tests')];files.forEach(f=>cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'}));console.log('Syntax OK ('+files.length+' files)');\"",
-    "build": "electron-builder --win portable"
+    "build": "electron-builder --win nsis portable",
+    "build:portable": "electron-builder --win portable",
+    "build:setup": "electron-builder --win nsis"
   },
   "dependencies": {
     "ffmpeg-static": "^5.3.0",
@@ -38,14 +40,26 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
           ]
         }
       ],
-      "icon": "assets/icon.ico",
-      "signAndEditExecutable": false
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "artifactName": "CSG-EventRunner-Setup-${version}.exe"
     },
     "portable": {
       "artifactName": "CSG-EventRunner-Portable-${version}.exe"
